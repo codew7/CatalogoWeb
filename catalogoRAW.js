@@ -9,6 +9,12 @@ const VALOR_MAYORISTA = "13";
 const CACHE_VERSION = "2.2"; // Incrementa este número cuando actualices imágenes
 const PEDIDOS_VERSION = "20260316"; // Versión para forzar actualización de pedidos.html en navegadores
 
+// Panel de Catálogos (cms/catalogo-cms.js): valor remoto con el actual como
+// respaldo. Si el panel no publicó nada o el script no cargó, devuelve el default.
+function cmsValor(ruta, porDefecto) {
+    try { return window.HPCMS ? window.HPCMS.get(ruta, porDefecto) : porDefecto; } catch (e) { return porDefecto; }
+}
+
 // Initialize Firebase
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
@@ -91,7 +97,14 @@ function normalizarSucursalRetiro(valor) {
 }
 
 function datosSucursalRetiro() {
-    return SUCURSALES_RETIRO[sucursalRetiro];
+    const base = SUCURSALES_RETIRO[sucursalRetiro];
+    // El número de cada sucursal se puede cambiar desde el Panel de Catálogos
+    const numero = String(cmsValor('contacto.whatsapp.' + sucursalRetiro, '')).replace(/\D+/g, '');
+    if (!numero || !window.HPCMS) return base;
+    return Object.assign({}, base, {
+        whatsappUrl: 'https://api.whatsapp.com/send/?phone=' + numero,
+        telefono: window.HPCMS.formatearTel(numero)
+    });
 }
 
 // Guarda la elección del cliente y la persiste junto al carrito
@@ -1759,9 +1772,11 @@ function limpiarCarrito() {
 // calcularTotalCarrito() (validación del monto mínimo) y el registro del último
 // pedido, así la cifra que se guarda es la misma que vio el cliente en pantalla.
 function calcularResumenCarrito() {
-    const UMBRAL_DESCUENTO = 100000;
-    const UMBRAL_UNIDADES = 5;
-    const PORCENTAJE_DESCUENTO = 0.10;
+    // Valores del Panel de Catálogos, con los actuales como respaldo
+    const UMBRAL_DESCUENTO = cmsValor('condiciones.descuento.umbral', 100000);
+    const UMBRAL_UNIDADES = cmsValor('condiciones.descuento.unidades', 5);
+    const PORCENTAJE_DESCUENTO = cmsValor('condiciones.descuento.porcentaje', 10) / 100;
+    const DESCUENTO_HABILITADO = cmsValor('condiciones.descuento.habilitado', true);
 
     const unidades = carrito.reduce((sum, item) => sum + item.cantidad, 0);
 
@@ -1770,7 +1785,8 @@ function calcularResumenCarrito() {
         return sum + precioUnit * item.cantidad;
     }, 0);
 
-    const aplicaDescuento = entregaConDescuento()
+    const aplicaDescuento = DESCUENTO_HABILITADO
+        && entregaConDescuento()
         && totalBruto > UMBRAL_DESCUENTO
         && unidades >= UMBRAL_UNIDADES;
     const montoDescuento = aplicaDescuento ? totalBruto * PORCENTAJE_DESCUENTO : 0;
@@ -1802,6 +1818,17 @@ function mostrarModalMontoMinimo() {
         modalExistente.remove();
     }
 
+    const minimoMonto = cmsValor('condiciones.minimo.monto', 50000);
+    const minimoUnidades = cmsValor('condiciones.minimo.unidades', 0);
+    const minimoUnidadesHTML = minimoUnidades > 0 ? `
+                <div class="minimo-destacado" style="margin-top:10px;">
+                    <i class="fas fa-boxes-stacked" aria-hidden="true"></i>
+                    <span class="minimo-texto">
+                        <span class="minimo-label">Cantidad mínima</span>
+                        <span class="minimo-monto">${minimoUnidades} unidades</span>
+                    </span>
+                </div>` : '';
+
     let overlay = document.createElement('div');
     overlay.id = 'monto-minimo-modal';
     overlay.className = 'modal';
@@ -1820,9 +1847,9 @@ function mostrarModalMontoMinimo() {
                     <i class="fas fa-wallet" aria-hidden="true"></i>
                     <span class="minimo-texto">
                         <span class="minimo-label">Compra mínima con envío</span>
-                        <span class="minimo-monto">$50.000</span>
+                        <span class="minimo-monto">$${Math.round(minimoMonto).toLocaleString('es-AR')}</span>
                     </span>
-                </div>
+                </div>${minimoUnidadesHTML}
                 <p class="minimo-nota">
                     Agregá más artículos para alcanzar el mínimo y seguir con tu pedido.
                     Si preferís retirar en el showroom, <strong>no hay mínimo de compra</strong>.

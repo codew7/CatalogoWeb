@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-cms-catalogo="interior">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -103,6 +103,10 @@
             window.__productosPromise.catch(function () {});
         })();
     </script>
+    <!-- Panel de Catálogos (homepoint/catalogos): configuración remota de la interfaz.
+         Va antes de catalogoInterior.js; si falla, la página sigue igual. -->
+    <link rel="stylesheet" href="cms/catalogo-cms.css">
+    <script src="cms/catalogo-cms.js" defer></script>
     <script src="catalogoInterior.js" defer></script>
     <link rel="stylesheet" href="ubicaciones-ar.css">
     <link rel="stylesheet" href="envios-ar.css">
@@ -4362,12 +4366,12 @@
             <section class="welcome-paso" id="welcomePaso1">
                 <div class="welcome-header welcome-header-bienvenida">
                     <span class="welcome-emblema" aria-hidden="true"><i class="fas fa-truck-fast"></i></span>
-                    <p class="welcome-eyebrow">Catálogo del Interior</p>
-                    <h2 id="welcomePaso1Titulo">¡Bienvenido a nuestro catálogo exclusivo para envíos al <span class="welcome-titulo-acento">Interior del País</span>!</h2>
+                    <p class="welcome-eyebrow" data-cms="bienvenidaEtiqueta">Catálogo del Interior</p>
+                    <h2 id="welcomePaso1Titulo" data-cms="bienvenidaTitulo">¡Bienvenido a nuestro catálogo exclusivo para envíos al <span class="welcome-titulo-acento">Interior del País</span>!</h2>
                 </div>
 
                 <div class="welcome-body welcome-body-bienvenida">
-                    <p class="welcome-lead">Aquí vas a encontrar todos nuestros artículos con:</p>
+                    <p class="welcome-lead" data-cms="bienvenidaIntro">Aquí vas a encontrar todos nuestros artículos con:</p>
 
                     <ul class="welcome-puntos">
                         <li class="welcome-punto welcome-punto-ambar">
@@ -4397,8 +4401,8 @@
                         <i class="fas fa-arrow-left" aria-hidden="true"></i>
                     </button>
                     <div class="welcome-header-textos">
-                        <h2 id="welcomePaso2Titulo">Antes de empezar</h2>
-                        <p>Preguntas frecuentes</p>
+                        <h2 id="welcomePaso2Titulo" data-cms="faqTitulo">Antes de empezar</h2>
+                        <p data-cms="bienvenidaSubtitulo">Preguntas frecuentes</p>
                     </div>
                 </div>
 
@@ -4406,17 +4410,17 @@
 
                     <div class="faq-section">
 
-                        <div class="faq-item">
+                        <div class="faq-item" data-cms-faq="minimo">
                             <div class="faq-question" onclick="toggleFAQ(this)">
                                 <span>¿Cuál es el mínimo de compra?</span>
                                 <div class="faq-icon"><i class="fas fa-chevron-down"></i></div>
                             </div>
                             <div class="faq-answer">
-                                El minimo de compra es de $90.000 y deben ser al menos 3 articulos (iguales o distintos) para poder realizar un pedido con envío.
+                                El minimo de compra es de <span data-cms-valor="condiciones.minimo.monto" data-formato="moneda">$90.000</span> y deben ser al menos <span data-cms-valor="condiciones.minimo.unidades" data-formato="numero">3</span> articulos (iguales o distintos) para poder realizar un pedido con envío.
                             </div>
                         </div>
 
-                        <div class="faq-item">
+                        <div class="faq-item" data-cms-faq="envios">
                             <div class="faq-question" onclick="toggleFAQ(this)">
                                 <span>¿Como se hacen los envíos?</span>
                                 <div class="faq-icon"><i class="fas fa-chevron-down"></i></div>
@@ -4427,7 +4431,7 @@
                             </div>
                         </div>
 
-                        <div class="faq-item">
+                        <div class="faq-item" data-cms-faq="video" data-cms-faq-editable="no">
                             <div class="faq-question faq-question-video" role="button" tabindex="0"
                                  onclick="abrirVideoTutorial(event)"
                                  onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); abrirVideoTutorial(event); }">
@@ -4439,7 +4443,7 @@
                             </div>
                         </div>
 
-                        <div class="faq-item">
+                        <div class="faq-item" data-cms-faq="pagos">
                             <div class="faq-question" onclick="toggleFAQ(this)">
                                 <span>¿Cuáles son las formas de pago?</span>
                                 <div class="faq-icon"><i class="fas fa-chevron-down"></i></div>
@@ -4450,7 +4454,7 @@
                             </div>
                         </div>
 
-                        <div class="faq-item">
+                        <div class="faq-item" data-cms-faq="ubicacion" data-cms-faq-editable="no">
                             <div class="faq-question" onclick="toggleFAQ(this)">
                                 <span>¿Donde estan ubicados?</span>
                                 <div class="faq-icon"><i class="fas fa-chevron-down"></i></div>
@@ -4476,7 +4480,7 @@
                             </div>
                         </div>
 
-                        <div class="faq-item">
+                        <div class="faq-item" data-cms-faq="garantia">
                             <div class="faq-question" onclick="toggleFAQ(this)">
                                 <span>¿Los articulos cuentan con garantia?</span>
                                 <div class="faq-icon"><i class="fas fa-chevron-down"></i></div>
@@ -4553,7 +4557,7 @@
         <div class="brand">
             <img src="logo.png" alt="HomePoint" class="logo-light">
             <img src="logoblanco.png" alt="HomePoint" class="logo-dark">
-            <span class="brand-tag">Catálogo exclusivo Despachos</span>
+            <span class="brand-tag" data-cms="brandTag">Catálogo exclusivo Despachos</span>
         </div>
 
         <div class="header-actions">
@@ -4596,7 +4600,7 @@
             </div>
 
             <!-- Contacto por WhatsApp - Redirección directa a envíos & despachos -->
-            <a href="https://api.whatsapp.com/send/?phone=5491176460030" target="_blank" rel="noopener"
+            <a href="https://api.whatsapp.com/send/?phone=5491176460030" target="_blank" rel="noopener" data-cms-wa="envios"
                class="hamburger-button wsp-button" aria-label="Contactar por WhatsApp"
                title="Contactar por WhatsApp - Envíos & despachos">
                 <i class="fab fa-whatsapp" aria-hidden="true"></i>
@@ -4677,16 +4681,16 @@
      aclaración. En el primero el orden es título + detalle; en el segundo la
      frase arranca arriba y remata en el destacado. -->
 <div class="info-band">
-    <div class="info-band-item">
-        <span class="info-band-icon"><i class="fas fa-truck" aria-hidden="true"></i></span>
-        <span class="info-band-text">
+    <div class="info-band-item" data-cms-ocultable="infoBand1">
+        <span class="info-band-icon"><i class="fas fa-truck" aria-hidden="true" data-cms-icono="infoBand1Icono"></i></span>
+        <span class="info-band-text" data-cms="infoBand1">
             <strong>Envíos a todo el país</strong>
             Rápidos y seguros
         </span>
     </div>
-    <div class="info-band-item">
-        <span class="info-band-icon"><i class="fas fa-dollar-sign" aria-hidden="true"></i></span>
-        <span class="info-band-text">
+    <div class="info-band-item" data-cms-ocultable="infoBand2">
+        <span class="info-band-icon"><i class="fas fa-dollar-sign" aria-hidden="true" data-cms-icono="infoBand2Icono"></i></span>
+        <span class="info-band-text" data-cms="infoBand2">
             Los valores publicados se encuentran
             <b>en pesos argentinos</b>
         </span>
@@ -4705,8 +4709,8 @@
         <img src="logo.png" alt="HomePoint" class="loading-logo logo-light">
         <img src="logoblanco.png" alt="HomePoint" class="loading-logo logo-dark">
         <div class="loading-spinner"></div>
-        <div class="loading-text">Cargando catálogo…</div>
-        <div class="loading-subtext">Estamos trayendo los productos y el stock actualizado desde el servidor.</div>
+        <div class="loading-text" data-cms="cargando">Cargando catálogo…</div>
+        <div class="loading-subtext" data-cms="cargandoSub">Estamos trayendo los productos y el stock actualizado desde el servidor.</div>
     </div>
 
     <!-- Barra de filtros -->
@@ -5112,27 +5116,27 @@
             <div class="footer-marca">
                 <img src="logo.png" alt="HomePoint" class="logo-light">
                 <img src="logoblanco.png" alt="HomePoint" class="logo-dark">
-                <p>Distribuidora mayorista de artículos para el hogar y uso personal, con envíos a todo el país.</p>
+                <p data-cms="footerMarca">Distribuidora mayorista de artículos para el hogar y uso personal, con envíos a todo el país.</p>
             </div>
 
             <div>
                 <h4 class="footer-titulo">Contacto</h4>
                 <div class="footer-lista">
-                    <a href="https://api.whatsapp.com/send/?phone=5491121891006&text&type=phone_number&app_absent=0" target="_blank" rel="noopener">
+                    <a href="https://api.whatsapp.com/send/?phone=5491121891006&text&type=phone_number&app_absent=0" target="_blank" rel="noopener" data-cms-wa="munro">
                         <i class="fab fa-whatsapp"></i>
-                        <span>+54 9 11 2189-1006</span>
+                        <span data-cms-wa-texto="munro">+54 9 11 2189-1006</span>
                     </a>
-                    <a href="mailto:distribuidorahomepoint@gmail.com">
+                    <a href="mailto:distribuidorahomepoint@gmail.com" data-cms-link="email">
                         <i class="fas fa-envelope"></i>
-                        <span>distribuidorahomepoint@gmail.com</span>
+                        <span data-cms-link-texto="email">distribuidorahomepoint@gmail.com</span>
                     </a>
                     <a href="https://maps.app.goo.gl/L7QhZ11dmPc7LjWn7" target="_blank" rel="noopener">
                         <i class="fas fa-map-marker-alt"></i>
-                        <span>Vélez Sarsfield 4127, Munro, Buenos Aires</span>
+                        <span data-cms="direccionMunro">Vélez Sarsfield 4127, Munro, Buenos Aires</span>
                     </a>
                     <span>
                         <i class="fas fa-clock"></i>
-                        <span>Lunes a sábados de 10 a 19 hs</span>
+                        <span data-cms="horario">Lunes a sábados de 10 a 19 hs</span>
                     </span>
                     <a id="faqFooterLink" onclick="openWelcomePopup(2)">
                         <i class="fas fa-question-circle"></i>
@@ -5144,11 +5148,11 @@
             <div>
                 <h4 class="footer-titulo">Seguinos</h4>
                 <div class="footer-social">
-                    <a class="red-instagram" href="https://www.instagram.com/distribuidora.homepoint/" target="_blank" rel="noopener">
+                    <a class="red-instagram" data-cms-link="instagram" href="https://www.instagram.com/distribuidora.homepoint/" target="_blank" rel="noopener">
                         <i class="fab fa-instagram"></i>
                         <span>Instagram</span>
                     </a>
-                    <a class="red-tiktok" href="https://www.tiktok.com/@sdistribuidora.homepoint/" target="_blank" rel="noopener">
+                    <a class="red-tiktok" data-cms-link="tiktok" href="https://www.tiktok.com/@sdistribuidora.homepoint/" target="_blank" rel="noopener">
                         <i class="fab fa-tiktok"></i>
                         <span>TikTok</span>
                     </a>
@@ -5157,8 +5161,8 @@
         </div>
 
         <div class="footer-legal">
-            <span>HomePoint · Distribuidora Mayorista</span>
-            <span>Los valores publicados están sujetos a la cotización del día.</span>
+            <span data-cms="legal1">HomePoint · Distribuidora Mayorista</span>
+            <span data-cms="legal2">Los valores publicados están sujetos a la cotización del día.</span>
         </div>
     </footer>
 
@@ -5502,7 +5506,10 @@ function continuarConEnvio() {
     // El mínimo de compra solo aplica a los envíos: $90.000 y al menos 3
     // artículos o unidades en total (iguales o distintos)
     const resumenCarrito = calcularResumenCarrito();
-    if (resumenCarrito.totalBruto < 90000 || resumenCarrito.unidades < 3) {
+    // Valores del Panel de Catálogos, con los actuales como respaldo
+    const minimoMonto = cmsValor('condiciones.minimo.monto', 90000);
+    const minimoUnidades = cmsValor('condiciones.minimo.unidades', 3);
+    if (resumenCarrito.totalBruto < minimoMonto || resumenCarrito.unidades < minimoUnidades) {
         mostrarModalMontoMinimo();
         return;
     }

@@ -9,6 +9,12 @@ const OFERTA_INTERIOR = "4";
 const CACHE_VERSION = "2.2"; // Incrementa este número cuando actualices imágenes
 const PEDIDOS_VERSION = "20260316"; // Versión para forzar actualización de pedidos.html en navegadores
 
+// Panel de Catálogos (cms/catalogo-cms.js): valor remoto con el actual como
+// respaldo. Si el panel no publicó nada o el script no cargó, devuelve el default.
+function cmsValor(ruta, porDefecto) {
+    try { return window.HPCMS ? window.HPCMS.get(ruta, porDefecto) : porDefecto; } catch (e) { return porDefecto; }
+}
+
 // === Meta Pixel ===
 // El píxel se carga en el <head> de catalogoInterior.html. Los eventos estándar
 // (AddToCart, InitiateCheckout, Purchase) se disparan desde acá. Si un bloqueador
@@ -1682,7 +1688,7 @@ function mostrarModalPedidoWhatsApp(mensaje) {
         modalExistente.remove();
     }
 
-    const enlaceWhatsApp = `${WHATSAPP_URL}&text=${encodeURIComponent(mensaje)}`;
+    const enlaceWhatsApp = `${window.HPCMS ? window.HPCMS.waUrl('envios', WHATSAPP_URL) : WHATSAPP_URL}&text=${encodeURIComponent(mensaje)}`;
 
     let overlay = document.createElement('div');
     overlay.id = 'pedido-whatsapp-modal';
@@ -1817,6 +1823,9 @@ function mostrarModalMontoMinimo() {
         modalExistente.remove();
     }
 
+    const minimoMonto = cmsValor('condiciones.minimo.monto', 90000);
+    const minimoUnidades = cmsValor('condiciones.minimo.unidades', 3);
+
     let overlay = document.createElement('div');
     overlay.id = 'monto-minimo-modal';
     overlay.className = 'modal';
@@ -1836,20 +1845,20 @@ function mostrarModalMontoMinimo() {
                         <i class="fas fa-wallet" aria-hidden="true"></i>
                         <span class="minimo-texto">
                             <span class="minimo-label">Compra mínima</span>
-                            <span class="minimo-monto">$90.000</span>
+                            <span class="minimo-monto">$${Math.round(minimoMonto).toLocaleString('es-AR')}</span>
                         </span>
                     </div>
                     <div class="minimo-destacado">
                         <i class="fas fa-boxes-stacked" aria-hidden="true"></i>
                         <span class="minimo-texto">
                             <span class="minimo-label">Cantidad mínima</span>
-                            <span class="minimo-monto">3 unidades</span>
+                            <span class="minimo-monto">${minimoUnidades} unidades</span>
                         </span>
                     </div>
                 </div>
                 <p class="minimo-nota">
                     Agregá más artículos para alcanzar estos mínimos y seguir con tu pedido.
-                    Las 3 unidades pueden ser <strong>iguales o distintas</strong>.
+                    Las ${minimoUnidades} unidades pueden ser <strong>iguales o distintas</strong>.
                 </p>
             </div>
             <div class="modal-footer">
