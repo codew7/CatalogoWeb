@@ -34,6 +34,56 @@ function getStockDe(item) {
     return isNaN(n) ? 0 : n;
 }
 
+// === Ofertas (columna J, item[9]) ===
+// Un valor en la columna J marca al artículo como oferta: ese precio reemplaza al
+// de lista (columna G) en la tarjeta. Solo lo muestra catalogo.html, que lleva
+// data-ofertas="on" en <html>; catalogoLocal.html comparte este archivo y queda igual.
+// La oferta vale únicamente retirando por el local y pagando en efectivo, así que en
+// el carrito se cobra solo con entrega "retiro" (ver precioUnitarioCarrito).
+const OFERTAS_ACTIVAS = document.documentElement.dataset.ofertas === 'on';
+const COLUMNA_OFERTA = 9;
+
+// Montos tal como vienen de la hoja ("11,210", "$ 11.210", "11210").
+// Si los separadores solo agrupan de a tres dígitos se toman como miles (con
+// coma o con punto); si no, se sigue la convención del resto del archivo, que
+// descarta todo lo que no sea dígito, punto o signo.
+function parsearMonto(valor) {
+    const limpio = String(valor ?? '').replace(/[^0-9.,-]+/g, '');
+    if (/^-?\d{1,3}([.,]\d{3})+$/.test(limpio)) return parseFloat(limpio.replace(/[.,]/g, '')) || 0;
+    // Formato argentino con decimales: 8.900,50
+    if (/^-?\d{1,3}(\.\d{3})*,\d{1,2}$/.test(limpio)) return parseFloat(limpio.replace(/\./g, '').replace(',', '.')) || 0;
+    return parseFloat(limpio.replace(/,/g, '')) || 0;
+}
+
+function formatearMiles(n) {
+    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+// Devuelve los datos de la oferta del artículo, o null si no tiene.
+function getOferta(item) {
+    if (!OFERTAS_ACTIVAS || !item) return null;
+    const crudo = item[COLUMNA_OFERTA];
+    if (crudo === undefined || crudo === null || String(crudo).trim() === '') return null;
+    const oferta = parsearMonto(crudo);
+    if (oferta <= 0) return null;
+    const lista = parsearMonto(item[6]);
+    const ahorroPct = lista > oferta ? Math.round((1 - oferta / lista) * 100) : 0;
+    return { oferta, lista, ahorroPct };
+}
+
+// Precio unitario que suma el carrito: el de oferta solo con retiro en el local.
+// Con envío (o en modo edición, que siempre es un envío) rige el precio de lista,
+// y como el 10% de descuento corre solo en envíos, las dos cosas nunca se acumulan.
+function ofertaAplicadaEnCarrito(cartItem) {
+    return OFERTAS_ACTIVAS && !modoEdicion && tipoEntrega === 'retiro'
+        && !!cartItem && parsearMonto(cartItem.precioOferta) > 0;
+}
+
+function precioUnitarioCarrito(cartItem) {
+    if (ofertaAplicadaEnCarrito(cartItem)) return parsearMonto(cartItem.precioOferta);
+    return parseFloat(String(cartItem.precio).replace(/[^0-9.-]+/g, '')) || 0;
+}
+
 // Función helper para determinar etiqueta de stock según precio
 function getStockLabel(stock, precio) {
     const p = parseInt(String(precio).replace(/[^0-9]/g, ''), 10) || 0;
@@ -411,7 +461,11 @@ _productosPromise
         window.scrollTo(0, 0);
         
         mostrarPagina(1);
-        
+
+        // Vitrina de ofertas (solo catalogo.html); antes del refresco de stock de abajo,
+        // que también recorre sus tarjetas
+        pintarVitrinaOfertas();
+
         // Primero refrescar la información de stock, luego aplicar filtros
         // Esto previene la condición de carrera en navegadores móviles
         setTimeout(() => {
@@ -462,12 +516,33 @@ _productosPromise
             aplicarFiltros();
         });
 
+        // Filtro "Ofertas": el chip de la barra y el botón de la vitrina
+        const chipOfertas = document.getElementById('filtroOfertas');
+        if (chipOfertas) {
+            chipOfertas.addEventListener('click', () => {
+                setSoloOfertas(!soloOfertas);
+                aplicarFiltros();
+            });
+        }
+        const btnVerOfertas = document.getElementById('verTodasOfertas');
+        if (btnVerOfertas) {
+            btnVerOfertas.addEventListener('click', () => {
+                clearTimeout(_buscarTimer);
+                // "Todas": sin categoría ni búsqueda que dejen ofertas afuera
+                document.getElementById('categorias').value = 'todos';
+                document.getElementById('buscar').value = '';
+                setSoloOfertas(true);
+                aplicarFiltros(); // mostrarPagina() lleva el scroll hasta los filtros
+            });
+        }
+
         document.getElementById('todos').addEventListener('click', () => {
             clearTimeout(_buscarTimer); // una búsqueda pendiente no debe pisar el reset
             // Resetear todos los filtros
             document.getElementById('categorias').value = 'todos';
             document.getElementById('buscar').value = '';
             document.getElementById('filtroDisponibles').checked = false;
+            setSoloOfertas(false);
             // Resetear los datos filtrados para mostrar todos los productos
             datosFiltrados = productos;
             // Mostrar todos los productos
@@ -566,6 +641,11 @@ _productosPromise
             if (categoria !== "todos") {
                 filtrados = filtrados.filter(item => item[0] === categoria);
             }
+
+            // Solo artículos en oferta (columna J)
+            if (soloOfertas) {
+                filtrados = filtrados.filter(item => getOferta(item));
+            }
             
             // Filtrar por búsqueda (búsqueda inteligente mejorada)
             if (query.trim() !== '') {
@@ -601,6 +681,83 @@ _productosPromise
         console.error('Error al cargar los datos:', error);
         document.querySelector('#error').textContent = error.message;
     });
+
+// === Vitrina y filtro de ofertas ===
+let soloOfertas = false;
+
+// Estado del filtro "Ofertas": chip de la barra + aviso de condiciones sobre la grilla
+function setSoloOfertas(valor) {
+    soloOfertas = !!valor;
+    const chip = document.getElementById('filtroOfertas');
+    if (chip) chip.setAttribute('aria-pressed', soloOfertas ? 'true' : 'false');
+    const aviso = document.getElementById('ofertasAvisoFiltro');
+    if (aviso) aviso.hidden = !soloOfertas;
+}
+
+// Dibuja la vitrina con todos los artículos que tienen valor en la columna J.
+// Sin ofertas, la sección y el chip quedan ocultos.
+function pintarVitrinaOfertas() {
+    const seccion = document.getElementById('ofertas');
+    const carril = document.getElementById('ofertasCarril');
+    const chip = document.getElementById('filtroOfertas');
+    if (!OFERTAS_ACTIVAS || !seccion || !carril) return;
+
+    const enOferta = productos.filter(item => getOferta(item));
+    // Primero lo que se puede comprar; los agotados van al final
+    const lista = enOferta.filter(item => getStockDe(item) > 0)
+        .concat(enOferta.filter(item => getStockDe(item) <= 0));
+
+    if (lista.length === 0) {
+        seccion.hidden = true;
+        if (chip) chip.hidden = true;
+        return;
+    }
+
+    carril.innerHTML = '';
+    lista.forEach((item, i) => {
+        const card = crearCard(item);
+        card.style.animationDelay = `${Math.min(i, 8) * 70}ms`; // entrada escalonada
+        carril.appendChild(card);
+    });
+    sincronizarCardsConCarrito();
+
+    const n = lista.length;
+    const cuenta = document.getElementById('ofertasCuenta');
+    const titulo = document.getElementById('ofertasTitulo');
+    const chipN = document.getElementById('filtroOfertasN');
+    if (cuenta) cuenta.textContent = String(n).padStart(2, '0');
+    if (titulo) titulo.textContent = n === 1 ? 'artículo a precio de oferta' : 'artículos a precio de oferta';
+    if (chipN) chipN.textContent = n;
+
+    seccion.hidden = false;
+    if (chip) chip.hidden = false;
+
+    // Flechas y barra de progreso del carril (se enganchan una sola vez)
+    if (!carril.dataset.listo) {
+        carril.dataset.listo = '1';
+        const barra = document.getElementById('ofertasProgreso');
+        const paso = () => {
+            const card = carril.querySelector('.card');
+            return card ? card.getBoundingClientRect().width + 18 : 250;
+        };
+        const actualizar = () => {
+            const max = carril.scrollWidth - carril.clientWidth;
+            seccion.classList.toggle('sin-desborde', max <= 2);
+            if (!barra) return;
+            const visible = carril.clientWidth / carril.scrollWidth;
+            barra.style.width = (visible * 100) + '%';
+            barra.style.transform = `translateX(${max > 0 ? (carril.scrollLeft / max) * ((1 / visible) - 1) * 100 : 0}%)`;
+        };
+        carril.addEventListener('scroll', actualizar, { passive: true });
+        window.addEventListener('resize', actualizar);
+        const prev = document.getElementById('ofertasPrev');
+        const next = document.getElementById('ofertasNext');
+        if (prev) prev.addEventListener('click', () => carril.scrollBy({ left: -paso(), behavior: 'smooth' }));
+        if (next) next.addEventListener('click', () => carril.scrollBy({ left: paso(), behavior: 'smooth' }));
+        carril._actualizarProgreso = actualizar;
+    }
+    requestAnimationFrame(carril._actualizarProgreso);
+}
 
 let primeraCarga = true;
 function mostrarPagina(pagina, datos = productos) {
@@ -646,9 +803,19 @@ function cargarGrid(data) {
     const grid = document.getElementById('catalogo');
     grid.innerHTML = '';
 
-    data.forEach(item => {
+    data.forEach(item => grid.appendChild(crearCard(item)));
+
+    // Las tarjetas se dibujan siempre con el botón de agregar: reflejar lo que ya está en el carrito
+    sincronizarCardsConCarrito();
+}
+
+// Arma la tarjeta completa de un artículo (con sus controles de carrito).
+// La usan la grilla y la vitrina de ofertas: un mismo artículo puede estar en las
+// dos a la vez, por eso los cambios de cantidad se replican en la otra tarjeta.
+function crearCard(item) {
         const card = document.createElement('div');
         card.classList.add('card');
+        const oferta = getOferta(item);
 
         // Agregar input hidden con el código del artículo para referencias posteriores
         const hiddenCode = document.createElement('input');
@@ -721,19 +888,47 @@ function cargarGrid(data) {
         stockInfo.innerHTML = `<span style="color: ${stockColor};">${stockLabel}</span>`;
         card.appendChild(stockInfo);
 
-        // 5. Valor $
-        const valorPesos = document.createElement('p');
-        valorPesos.innerHTML = `<strong>Valor $</strong> ${item[VALOR_CONSUMIDOR]}`;
-        valorPesos.style.margin = '10px 0 5px 0';
-        card.appendChild(valorPesos);
+        if (oferta) {
+            // 5-6. En oferta: etiqueta colgante, sello de ahorro y bloque de precio
+            // (oferta en grande, lista tachada). El valor mayorista no se muestra.
+            card.classList.add('card--oferta');
 
-        // 6. Valor Mayorista
-        const valorUSD = document.createElement('p');
-        valorUSD.innerHTML = `<strong>Mayorista $</strong> ${item[VALOR_MAYORISTA]}`;
-        valorUSD.style.margin = '0 0 15px 0';
-        valorUSD.style.fontSize = '15px';
-        valorUSD.style.color = '#F57C00';
-        card.appendChild(valorUSD);
+            const tag = document.createElement('span');
+            tag.className = 'oferta-tag';
+            tag.textContent = 'Oferta';
+            card.appendChild(tag);
+
+            if (oferta.ahorroPct > 0 && card.querySelector('img')) {
+                const sello = document.createElement('span');
+                sello.className = 'oferta-sello';
+                sello.setAttribute('aria-label', `${oferta.ahorroPct}% de ahorro`);
+                sello.innerHTML = `−${oferta.ahorroPct}%<small>Ahorro</small>`;
+                card.appendChild(sello);
+            }
+
+            const bloque = document.createElement('div');
+            bloque.className = 'oferta-precio';
+            bloque.innerHTML = `
+                ${oferta.ahorroPct > 0 ? `<span class="oferta-antes">Lista <s>$${formatearMiles(oferta.lista)}</s></span>` : ''}
+                <span class="oferta-ahora"><small>$</small>${formatearMiles(oferta.oferta)}</span>
+                <span class="oferta-condicion">Efectivo · retiro en local</span>
+            `;
+            card.appendChild(bloque);
+        } else {
+            // 5. Valor $
+            const valorPesos = document.createElement('p');
+            valorPesos.innerHTML = `<strong>Valor $</strong> ${item[VALOR_CONSUMIDOR]}`;
+            valorPesos.style.margin = '10px 0 5px 0';
+            card.appendChild(valorPesos);
+
+            // 6. Valor Mayorista
+            const valorUSD = document.createElement('p');
+            valorUSD.innerHTML = `<strong>Mayorista $</strong> ${item[VALOR_MAYORISTA]}`;
+            valorUSD.style.margin = '0 0 15px 0';
+            valorUSD.style.fontSize = '15px';
+            valorUSD.style.color = '#F57C00';
+            card.appendChild(valorUSD);
+        }
 
         // 7. Cantidad + Botón carrito
         const actionContainer = document.createElement('div');
@@ -830,9 +1025,12 @@ function cargarGrid(data) {
                 if (existe) {
                     existe.cantidad = cantidad;
                 } else {
-                    agregarAlCarrito(articulo.textContent, item[6], cantidad, item[2], item[0]);
+                    agregarAlCarrito(articulo.textContent, item[6], cantidad, item[2], item[0],
+                        oferta ? formatearMiles(oferta.oferta) : null);
+                    sincronizarGemelas(card);
                     return; // agregarAlCarrito ya guarda en Firebase si es modo edición
                 }
+                sincronizarGemelas(card);
                 actualizarCarrito();
                 guardarCarritoLocal();
 
@@ -901,6 +1099,7 @@ function cargarGrid(data) {
                 if (existe) {
                     const index = carrito.indexOf(existe);
                     carrito.splice(index, 1);
+                    sincronizarGemelas(card);
                     actualizarCarrito();
                     guardarCarritoLocal();
 
@@ -909,7 +1108,7 @@ function cargarGrid(data) {
                         guardarCarritoEnPedido();
                     }
                 }
-                
+
                 // Animación de vuelta al botón carrito
                 quantityContainer.style.opacity = '0';
                 quantityContainer.style.transform = 'scale(0.8)';
@@ -946,18 +1145,15 @@ function cargarGrid(data) {
         actionContainer.appendChild(quantityContainer);
 
         card.appendChild(actionContainer);
-        grid.appendChild(card);
-    });
-
-    // Las tarjetas se dibujan siempre con el botón de agregar: reflejar lo que ya está en el carrito
-    sincronizarCardsConCarrito();
+        return card;
 }
 
 // Deja los controles de cada tarjeta acordes al carrito: si el artículo ya está cargado
 // muestra el selector con su cantidad; si no, el botón de agregar.
 // Sin animación: se usa al (re)dibujar el catálogo o cuando el carrito cambia por fuera de la tarjeta.
-function sincronizarCardsConCarrito() {
+function sincronizarCardsConCarrito(excluir) {
     document.querySelectorAll('.card').forEach(card => {
+        if (card === excluir) return;
         const nombre = card.querySelector('h3')?.textContent;
         const btnCarrito = card.querySelector('.btn-agregar-carrito');
         const cantidadInput = card.querySelector('input[type="number"]');
@@ -982,6 +1178,12 @@ function sincronizarCardsConCarrito() {
             btnCarrito.style.transform = 'scale(1)';
         }
     });
+}
+
+// Un artículo en oferta puede estar a la vez en la vitrina y en la grilla: al tocar
+// una tarjeta se acomodan las demás (la tocada sigue con su propia animación).
+function sincronizarGemelas(card) {
+    if (OFERTAS_ACTIVAS) sincronizarCardsConCarrito(card);
 }
 
 // Función para refrescar la información de stock en todas las tarjetas visibles
@@ -1054,9 +1256,22 @@ function reconciliarCarritoConStock() {
         if (stockDisponible <= 0) {
             carrito.splice(i, 1);
             cambiado = true;
+            continue;
         } else if (cartItem.cantidad > stockDisponible) {
             cartItem.cantidad = stockDisponible;
             cambiado = true;
+        }
+
+        // La oferta puede haber cambiado o terminado desde que se armó el carrito:
+        // se toma siempre la vigente en la hoja.
+        if (OFERTAS_ACTIVAS) {
+            const oferta = getOferta(producto);
+            const vigente = oferta ? formatearMiles(oferta.oferta) : null;
+            if ((cartItem.precioOferta || null) !== vigente) {
+                if (vigente) cartItem.precioOferta = vigente;
+                else delete cartItem.precioOferta;
+                cambiado = true;
+            }
         }
     }
 
@@ -1077,14 +1292,17 @@ function pedirTipoEntregaSiHaceFalta(onElegido) {
     mostrarModalTipoEntrega(onElegido); // definida en catalogo.html
 }
 
-function agregarAlCarrito(nombre, precio, cantidad, codigo, categoria) {
+function agregarAlCarrito(nombre, precio, cantidad, codigo, categoria, precioOferta) {
     const existe = carrito.find(item => item.nombre === nombre);
     if (existe) {
         // Si el artículo ya existe, actualizamos la cantidad
         existe.cantidad += cantidad;
     } else {
-        // Si no existe, lo agregamos al carrito
-        carrito.push({ nombre, precio, cantidad, codigo, categoria});
+        // Si no existe, lo agregamos al carrito. precio es siempre el de lista
+        // (el que viaja a Firebase); precioOferta solo se cobra con retiro.
+        const nuevo = { nombre, precio, cantidad, codigo, categoria };
+        if (precioOferta) nuevo.precioOferta = precioOferta;
+        carrito.push(nuevo);
     }
     actualizarCarrito();
     guardarCarritoLocal();
@@ -1392,8 +1610,11 @@ function actualizarCarrito() {
         li.style.position = 'relative';
         li.style.paddingRight = '35px';
         
-        const precioUnitItem = parseFloat(String(item.precio).replace(/[^0-9.-]+/g, '')) || 0;
+        const precioUnitItem = precioUnitarioCarrito(item);
         const precioUnitFmt = '$' + Math.round(precioUnitItem).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        const conOferta = ofertaAplicadaEnCarrito(item);
+        // Artículo en oferta pero con envío: se cobra lista y se avisa por qué
+        const ofertaNoAplica = OFERTAS_ACTIVAS && !conOferta && parsearMonto(item.precioOferta) > 0;
 
         const itemInfo = document.createElement('div');
         itemInfo.className = 'cart-item-info';
@@ -1401,9 +1622,11 @@ function actualizarCarrito() {
         itemInfo.innerHTML = `
             <strong class="cart-item-nombre">${item.nombre}</strong>
             <span class="cart-item-meta">
-                <span class="cart-item-precio">${precioUnitFmt}</span>
+                ${conOferta ? '<span class="cart-item-oferta">Oferta</span>' : ''}
+                <span class="cart-item-precio${conOferta ? ' es-oferta' : ''}">${precioUnitFmt}</span>
                 <span class="cart-item-cantidad">x${item.cantidad}</span>
             </span>
+            ${ofertaNoAplica ? `<span class="cart-item-nota-oferta">Oferta de $${item.precioOferta} solo retirando en el local y abonando en efectivo.</span>` : ''}
         `;
         
         const deleteBtn = document.createElement('button');
@@ -1660,6 +1883,7 @@ function construirMensajeWhatsAppRetiro() {
     carrito.forEach((item, i) => {
         detallado.push(`${i + 1}. ${item.nombre}`);
         if (item.codigo) detallado.push(`   Cód: ${item.codigo}`);
+        if (ofertaAplicadaEnCarrito(item)) detallado.push(`   🏷️ OFERTA $${item.precioOferta} c/u (efectivo)`);
         detallado.push(`   Cantidad: ${item.cantidad}`, '');
     });
     detallado.pop(); // quitar la línea en blanco sobrante del último ítem
@@ -1670,7 +1894,8 @@ function construirMensajeWhatsAppRetiro() {
     // Formato compacto: una línea por artículo para pedidos grandes
     const compacto = carrito.map((item, i) => {
         const codigo = item.codigo ? ` (${item.codigo})` : '';
-        return `${i + 1}. ${item.cantidad} x ${item.nombre}${codigo}`;
+        const oferta = ofertaAplicadaEnCarrito(item) ? ` · OFERTA $${item.precioOferta}` : '';
+        return `${i + 1}. ${item.cantidad} x ${item.nombre}${codigo}${oferta}`;
     });
     return [...encabezado, ...compacto, ...pie].join('\n');
 }
@@ -1781,7 +2006,7 @@ function calcularResumenCarrito() {
     const unidades = carrito.reduce((sum, item) => sum + item.cantidad, 0);
 
     const totalBruto = carrito.reduce((sum, item) => {
-        const precioUnit = parseFloat(String(item.precio).replace(/[^0-9.-]+/g, '')) || 0;
+        const precioUnit = precioUnitarioCarrito(item);
         return sum + precioUnit * item.cantidad;
     }, 0);
 

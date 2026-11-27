@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-cms-catalogo="mayorista">
+<html lang="es" data-cms-catalogo="mayorista" data-ofertas="on">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -28,7 +28,8 @@
     <link rel="preconnect" href="https://sheets.googleapis.com">
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://cdnjs.cloudflare.com">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <!-- Bricolage Grotesque e IBM Plex Mono solo los usa la sección de ofertas -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&display=swap">
     <link rel="icon" href="faviconnegro.png" type="image/png">
 
     
@@ -4036,6 +4037,485 @@
     img.logo-dark { display: none; }
     [data-theme="dark"] img.logo-light { display: none; }
     [data-theme="dark"] img.logo-dark { display: block; }
+
+    /* ---------- 24 · OFERTAS (columna J) ----------
+       Vitrina tipo exhibidor (banda oscura + ticket de condiciones + carril),
+       variante .card--oferta de la tarjeta, chip de filtro y marcas en el
+       carrito. Todo lo arma catalogo.js solo si <html data-ofertas="on">. */
+    :root {
+        --of-rojo: var(--rojo);
+        --of-rojo-vivo: #e5483a;
+        --of-rojo-050: var(--rojo-050);
+        --of-rojo-borde: #f1c6c1;
+        --of-banda: #111827;
+        --of-banda-2: #1a2130;
+        --of-banda-fg: #f4f5f6;
+        --of-banda-mute: #9aa1ad;
+        --of-banda-linea: #2b3343;
+        --of-papel: #ffffff;
+        --of-papel-tinta: #111827;
+        --of-sombra: 0 18px 40px -18px rgba(0,0,0,.55);
+        --of-display: 'Bricolage Grotesque', var(--ui);
+        --of-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    }
+
+    :root[data-theme="dark"] {
+        --of-rojo-vivo: #ff5d4d;
+        --of-rojo-borde: #5a2621;
+        --of-banda: #1a0f0e;
+        --of-banda-2: #241513;
+        --of-banda-fg: #f7f1ef;
+        --of-banda-mute: #a8938f;
+        --of-banda-linea: #3a2522;
+        --of-papel: #f7f1ef;
+        --of-papel-tinta: #1a0f0e;
+    }
+
+    .ofertas-banda[hidden],
+    .chip-ofertas[hidden],
+    .ofertas-aviso-filtro[hidden] { display: none !important; }
+
+    /* Banda */
+    .ofertas-banda {
+        width: min(100% - 40px, var(--ancho));
+        margin: 0 auto 26px;
+        background: var(--of-banda);
+        color: var(--of-banda-fg);
+        border-radius: 20px;
+        display: grid;
+        grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+        overflow: hidden;
+        position: relative;
+        isolation: isolate;
+    }
+
+    .ofertas-banda::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        opacity: .5;
+        background-image: repeating-linear-gradient(135deg, transparent 0 22px, var(--of-banda-2) 22px 23px);
+    }
+
+    .ofertas-izq {
+        padding: 34px 30px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        border-right: 1px solid var(--of-banda-linea);
+        background: var(--of-banda);
+        min-width: 0;
+    }
+
+    .ofertas-eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font: 600 .7rem var(--of-mono);
+        letter-spacing: .16em;
+        text-transform: uppercase;
+        color: var(--of-banda-mute);
+    }
+
+    .ofertas-eyebrow b {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--of-rojo-vivo);
+        animation: ofertas-latido 2.4s ease-in-out infinite;
+    }
+
+    @keyframes ofertas-latido {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(229,72,58,.55); }
+        50%      { box-shadow: 0 0 0 7px rgba(229,72,58,0); }
+    }
+
+    .ofertas-titular { display: flex; align-items: flex-end; gap: 14px; }
+
+    .ofertas-cuenta {
+        font: 800 6.2rem/.78 var(--of-display);
+        letter-spacing: -.06em;
+        color: var(--of-rojo-vivo);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .ofertas-titular h2 {
+        margin: 0 0 4px;
+        font: 700 1.55rem/1.02 var(--of-display);
+        letter-spacing: -.03em;
+        color: var(--of-banda-fg);
+        text-wrap: balance;
+    }
+
+    .ofertas-bajada { margin: 0; color: var(--of-banda-mute); font-size: .88rem; line-height: 1.5; }
+
+    /* Ticket de condiciones: las muescas laterales se recortan con máscara */
+    .ofertas-ticket {
+        background: var(--of-papel);
+        color: var(--of-papel-tinta);
+        border-radius: 10px;
+        padding: 16px 18px 16px 22px;
+        -webkit-mask: radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                      radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+                mask: radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+                      radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+    }
+
+    .ofertas-ticket-cab {
+        display: flex;
+        justify-content: space-between;
+        font: 600 .64rem var(--of-mono);
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: var(--of-rojo);
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 1.5px dashed rgba(17,24,39,.22);
+    }
+
+    .ofertas-cond {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font: 800 1.02rem/1.15 var(--of-display);
+        letter-spacing: -.01em;
+        text-transform: uppercase;
+    }
+
+    .ofertas-cond + .ofertas-cond { margin-top: 8px; }
+    .ofertas-cond i { width: 20px; text-align: center; color: var(--of-rojo); font-size: .95rem; }
+
+    .ofertas-ticket p {
+        margin: 12px 0 0;
+        font-size: .76rem;
+        line-height: 1.45;
+        color: var(--of-papel-tinta);
+        opacity: .78;
+    }
+
+    .ofertas-btn-ver {
+        align-self: flex-start;
+        height: 46px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: var(--radio-full);
+        background: var(--of-rojo-vivo);
+        color: #fff;
+        font: 700 .86rem var(--ui);
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        transition: transform var(--t), box-shadow var(--t);
+    }
+
+    .ofertas-btn-ver:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -10px var(--of-rojo-vivo); }
+    .ofertas-btn-ver i { transition: transform var(--t); }
+    .ofertas-btn-ver:hover i { transform: translateX(3px); }
+
+    .ofertas-btn-ver:focus-visible,
+    .ofertas-flecha:focus-visible,
+    .chip-ofertas:focus-visible { outline: 2px solid var(--of-rojo-vivo); outline-offset: 3px; }
+
+    /* Carril */
+    .ofertas-der { position: relative; min-width: 0; display: flex; flex-direction: column; }
+
+    .ofertas-carril {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 236px;
+        gap: 18px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        padding: 34px 30px 18px;
+        scroll-padding-inline: 30px;
+        scrollbar-width: none;
+        flex: 1;
+        align-items: start;
+    }
+
+    .ofertas-carril::-webkit-scrollbar { display: none; }
+
+    .ofertas-carril .card {
+        scroll-snap-align: start;
+        border-color: transparent;
+        box-shadow: var(--of-sombra);
+        animation: ofertas-sube .6s cubic-bezier(.2,.8,.2,1) backwards;
+    }
+
+    .ofertas-carril .card:hover { border-color: transparent; box-shadow: var(--of-sombra); }
+
+    @keyframes ofertas-sube {
+        from { opacity: 0; transform: translateY(14px); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    .ofertas-pie {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 0 30px 26px;
+    }
+
+    .ofertas-progreso {
+        flex: 1;
+        height: 2px;
+        background: var(--of-banda-linea);
+        position: relative;
+        overflow: hidden;
+        border-radius: 2px;
+    }
+
+    .ofertas-progreso i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 30%;
+        background: var(--of-banda-fg);
+        transition: transform 120ms linear;
+    }
+
+    .ofertas-flechas { display: flex; gap: 8px; }
+
+    .ofertas-flecha {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        border: 1px solid var(--of-banda-linea);
+        background: transparent;
+        color: var(--of-banda-fg);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        font-size: 13px;
+        transition: background var(--t), border-color var(--t);
+    }
+
+    .ofertas-flecha:hover { background: var(--of-banda-2); border-color: var(--of-banda-mute); }
+
+    /* Si entran todas las ofertas a la vista, el pie del carril sobra */
+    .ofertas-banda.sin-desborde .ofertas-pie { visibility: hidden; height: 8px; padding-bottom: 0; }
+
+    /* Tarjeta en oferta */
+    .card--oferta { border-color: var(--of-rojo-borde); }
+    .grid .card--oferta:hover { border-color: var(--of-rojo); }
+
+    .oferta-tag {
+        position: absolute;
+        top: 16px;
+        left: 0;
+        z-index: 9;
+        height: 26px;
+        padding: 0 14px 0 22px;
+        display: inline-flex;
+        align-items: center;
+        background: var(--of-rojo);
+        color: #fff;
+        font: 600 .64rem var(--of-mono);
+        letter-spacing: .18em;
+        text-transform: uppercase;
+        clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%);
+        pointer-events: none;
+    }
+
+    .oferta-tag::before {
+        content: '';
+        position: absolute;
+        left: 8px;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        margin-top: -3px;
+        border-radius: 50%;
+        background: var(--superficie);
+    }
+
+    /* Sello de ahorro, apoyado en la esquina inferior derecha de la foto */
+    .oferta-sello {
+        position: absolute;
+        top: 106px;
+        right: 12px;
+        z-index: 9;
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        background: var(--of-rojo);
+        color: #fff;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        font: 800 1.05rem/.9 var(--of-display);
+        letter-spacing: -.03em;
+        transform: rotate(-9deg);
+        box-shadow: 0 0 0 3px var(--superficie), 0 0 0 4px var(--of-rojo);
+        pointer-events: none;
+    }
+
+    .oferta-sello small {
+        display: block;
+        margin-top: 2px;
+        font: 600 .5rem var(--of-mono);
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+
+    .card > .oferta-precio {
+        order: 5;
+        margin: 14px 16px 0;
+        padding-top: 12px;
+        border-top: 1.5px dashed var(--of-rojo-borde);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .oferta-antes {
+        font: 500 .74rem var(--of-mono);
+        color: var(--tinta-400);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .oferta-antes s { text-decoration-thickness: 1.5px; text-decoration-color: var(--of-rojo); }
+
+    .oferta-ahora {
+        font: 800 1.85rem/1 var(--of-display);
+        letter-spacing: -.045em;
+        color: var(--of-rojo);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .oferta-ahora small { font-size: .62em; vertical-align: .38em; margin-right: 1px; }
+
+    .oferta-condicion {
+        margin-top: 6px;
+        font: 600 .6rem var(--of-mono);
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        color: var(--tinta-600);
+    }
+
+    /* Chip de filtro */
+    .chip-ofertas {
+        height: 48px;
+        padding: 0 8px 0 16px;
+        border: 1.5px solid var(--of-rojo);
+        border-radius: var(--radio-full);
+        background: transparent;
+        color: var(--of-rojo);
+        font: 700 .85rem var(--ui);
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background var(--t), color var(--t);
+    }
+
+    .chip-ofertas-n {
+        min-width: 28px;
+        height: 28px;
+        padding: 0 6px;
+        border-radius: var(--radio-full);
+        background: var(--of-rojo);
+        color: #fff;
+        font: 800 .8rem var(--of-display);
+        display: grid;
+        place-items: center;
+        transition: background var(--t), color var(--t);
+    }
+
+    .chip-ofertas:hover { background: var(--of-rojo-050); }
+    .chip-ofertas[aria-pressed="true"] { background: var(--of-rojo); color: #fff; }
+    .chip-ofertas[aria-pressed="true"] .chip-ofertas-n { background: #fff; color: var(--of-rojo); }
+
+    /* Aviso sobre la grilla con el filtro activo */
+    .ofertas-aviso-filtro {
+        width: min(100% - 40px, var(--ancho));
+        margin: 0 auto 18px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        padding: 12px 16px;
+        border-radius: var(--radio-md);
+        background: var(--of-rojo-050);
+        border: 1px solid var(--of-rojo-borde);
+        font-size: .84rem;
+        color: var(--tinta-700);
+    }
+
+    .ofertas-aviso-filtro strong {
+        font: 600 .68rem var(--of-mono);
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--of-rojo);
+    }
+
+    /* Carrito */
+    .cart-item-oferta {
+        display: inline-flex;
+        align-items: center;
+        height: 17px;
+        margin-right: 6px;
+        padding: 0 7px 0 11px;
+        background: var(--of-rojo);
+        color: #fff;
+        font: 600 .54rem var(--of-mono);
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        vertical-align: 1px;
+        clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%);
+    }
+
+    .cart-item-precio.es-oferta { color: var(--of-rojo); }
+
+    .cart-item-nota-oferta {
+        display: block;
+        margin-top: 5px;
+        padding-left: 8px;
+        border-left: 2px solid var(--of-rojo);
+        font-size: .7rem;
+        line-height: 1.35;
+        color: var(--tinta-600);
+    }
+
+    @media (max-width: 900px) {
+        .ofertas-banda { grid-template-columns: 1fr; }
+        .ofertas-izq { border-right: 0; border-bottom: 1px solid var(--of-banda-linea); padding: 26px 20px; }
+        .ofertas-carril { padding: 24px 20px 16px; scroll-padding-inline: 20px; grid-auto-columns: min(66%, 236px); }
+        .ofertas-pie { padding: 0 20px 22px; }
+        .ofertas-cuenta { font-size: 5rem; }
+        .ofertas-btn-ver { align-self: stretch; justify-content: center; }
+    }
+
+    @media (max-width: 600px) {
+        .ofertas-banda,
+        .ofertas-aviso-filtro { width: min(100% - 24px, var(--ancho)); }
+        .ofertas-banda { border-radius: var(--radio-lg); margin-bottom: 20px; }
+        .ofertas-titular h2 { font-size: 1.3rem; }
+        .ofertas-izq { gap: 16px; padding: 22px 18px; }
+        .ofertas-cuenta { font-size: 4.2rem; }
+        .ofertas-bajada { display: none; }
+        .ofertas-cond { font-size: .92rem; }
+        .ofertas-flecha { display: none; }
+        .card > .oferta-precio { margin: 11px 12px 0; padding-top: 10px; }
+        .oferta-ahora { font-size: 1.45rem; }
+        .oferta-tag { top: 12px; height: 22px; padding: 0 11px 0 19px; font-size: .56rem; }
+        .oferta-sello { top: 78px; right: 8px; width: 46px; height: 46px; font-size: .86rem; }
+        .oferta-sello small { font-size: .42rem; }
+        .chip-ofertas { height: 42px; }
+        #row-filtros { flex-wrap: wrap; }
+    }
+
+    @media (max-width: 400px) {
+        .oferta-sello { top: 62px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ofertas-eyebrow b,
+        .ofertas-carril .card { animation: none; }
+    }
     </style>
 
     <!-- === CONFIGURACIÓN POPUP DE MANTENIMIENTO === -->
@@ -4432,6 +4912,42 @@
     </div>
 </div>
 
+<!-- Vitrina de ofertas · la llena pintarVitrinaOfertas() (catalogo.js) con los
+     artículos que tienen valor en la columna J. Arranca oculta: si no hay
+     ofertas vigentes no aparece. -->
+<section class="ofertas-banda" id="ofertas" aria-labelledby="ofertasTitulo" hidden>
+    <div class="ofertas-izq">
+        <span class="ofertas-eyebrow"><b aria-hidden="true"></b>Ofertas vigentes</span>
+        <div class="ofertas-titular">
+            <span class="ofertas-cuenta" id="ofertasCuenta" aria-hidden="true">00</span>
+            <h2 id="ofertasTitulo">artículos a precio de oferta</h2>
+        </div>
+        <p class="ofertas-bajada">Precios especiales sobre el valor de lista, hasta agotar stock.</p>
+
+        <div class="ofertas-ticket" role="note" aria-label="Condiciones de las ofertas">
+            <div class="ofertas-ticket-cab"><span>Condiciones</span><span>Importante</span></div>
+            <div class="ofertas-cond"><i class="fas fa-money-bill-wave" aria-hidden="true"></i>Solo pago en efectivo</div>
+            <div class="ofertas-cond"><i class="fas fa-store" aria-hidden="true"></i>Solo retirando en el local</div>
+            <p><strong>No acumulables</strong> con otros descuentos o beneficios. En pedidos con envío rige el precio de lista.</p>
+        </div>
+
+        <button type="button" class="ofertas-btn-ver" id="verTodasOfertas">
+            Ver todas las ofertas <i class="fas fa-arrow-right" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <div class="ofertas-der">
+        <div class="ofertas-carril" id="ofertasCarril"></div>
+        <div class="ofertas-pie">
+            <div class="ofertas-progreso" aria-hidden="true"><i id="ofertasProgreso"></i></div>
+            <div class="ofertas-flechas">
+                <button type="button" class="ofertas-flecha" id="ofertasPrev" aria-label="Ofertas anteriores"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                <button type="button" class="ofertas-flecha" id="ofertasNext" aria-label="Más ofertas"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+            </div>
+        </div>
+    </div>
+</section>
+
 <!-- No eliminar: mayorista.js (DOMContentLoaded, líneas 1925-1926) escribe en estos dos
      spans. Si no existen, el listener lanza TypeError y cargarCarritoLocal() nunca corre,
      es decir, el carrito deja de restaurarse al recargar la página. -->
@@ -4471,6 +4987,9 @@
                 <span class="switch-track" aria-hidden="true"></span>
                 <span class="switch-label">Solo disponibles</span>
             </label>
+            <button type="button" id="filtroOfertas" class="chip-ofertas" aria-pressed="false" hidden>
+                <span>Ofertas</span><span class="chip-ofertas-n" id="filtroOfertasN">0</span>
+            </button>
             <button type="button" id="todos" class="btn-ghost">
                 <i class="fas fa-undo" aria-hidden="true"></i>
                 <span>Mostrar todos</span>
@@ -4479,6 +4998,12 @@
     </div>
 
     <p id="error" role="status"></p>
+
+    <!-- Se muestra con el filtro "Ofertas" activo (setSoloOfertas en catalogo.js) -->
+    <div class="ofertas-aviso-filtro" id="ofertasAvisoFiltro" role="note" hidden>
+        <strong>Mostrando ofertas</strong>
+        <span>Válidas únicamente abonando en efectivo y retirando por el local. No acumulables con otros descuentos o beneficios.</span>
+    </div>
 
     <div class="grid" id="catalogo">
         <!-- Los datos se cargarán aquí -->
