@@ -1,0 +1,201 @@
+/* ==========================================================================
+   lista-dolares.css · tabla de precios en US$ (lista-dolares.html)
+   Usa la paleta y la barra de catalogo-imprimible.css; acá va sólo la tabla
+   y lo que cambia para imprimir (márgenes normales, no hojas A4 a medida).
+   ========================================================================== */
+
+body.lista-usd { background: #f3f4f6; }
+/* La barra acompaña el scroll: el encabezado de la tabla es el que queda fijo arriba */
+body.lista-usd .barra { position: relative; }
+
+.sr {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.btn-secundario {
+    padding: 10px 16px;
+    border: 1px solid var(--tinta-300);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--tinta-900);
+    font: 600 14px var(--ui);
+    cursor: pointer;
+}
+.btn-secundario:hover:not(:disabled) { border-color: var(--tinta-500); }
+.btn-secundario:disabled { color: var(--tinta-300); cursor: progress; }
+
+.lista {
+    max-width: 920px;
+    margin: 28px auto 48px;
+    padding: 0 20px;
+}
+
+.lista-cabecera {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 18px;
+}
+.lista-eyebrow {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--verde-600);
+}
+.lista h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -.01em;
+}
+.lista-sub {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--tinta-500);
+}
+.lista-sub b { color: var(--tinta-700); }
+
+.lista-buscar {
+    position: relative;
+    display: block;
+    flex: 0 1 300px;
+}
+.lista-buscar svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--tinta-500);
+}
+.lista-buscar input {
+    width: 100%;
+    padding: 10px 12px 10px 36px;
+    border: 1px solid var(--tinta-300);
+    border-radius: 8px;
+    background: #fff;
+    font: 500 14px var(--ui);
+    color: var(--tinta-900);
+}
+.lista-buscar input:focus {
+    outline: 2px solid var(--verde-100);
+    border-color: var(--verde-600);
+}
+
+.tabla-marco {
+    background: #fff;
+    border: 1px solid var(--tinta-200);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(17, 24, 39, .05);
+}
+
+.tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+.tabla thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 11px 16px;
+    background: var(--verde-800);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    text-align: left;
+}
+.tabla td {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--tinta-100);
+    vertical-align: top;
+}
+.tabla tbody tr.fila:nth-child(even) td { background: #fafbfb; }
+.tabla tbody tr.fila:hover td { background: var(--verde-050); }
+
+.col-codigo { width: 150px; }
+.col-precio { width: 150px; text-align: right !important; }
+
+.tabla td.codigo {
+    font: 600 13px var(--mono);
+    color: var(--tinta-700);
+    white-space: nowrap;
+}
+.tabla td.precio {
+    text-align: right;
+    font-weight: 700;
+    color: var(--verde-800);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.tabla td.precio.consultar { font-weight: 500; color: var(--tinta-500); }
+
+.tabla tr.grupo td {
+    padding: 14px 16px 7px;
+    background: #fff !important;
+    border-bottom: 2px solid var(--verde-100);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--verde-800);
+}
+.tabla tr.grupo td span {
+    margin-left: 8px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--tinta-500);
+}
+
+.sin-resultados {
+    margin: 0;
+    padding: 28px;
+    text-align: center;
+    color: var(--tinta-500);
+}
+
+.lista-legal {
+    margin: 14px 2px 0;
+    font-size: 12px;
+    color: var(--tinta-500);
+}
+
+.lista .mensaje { margin: 40px auto; }
+
+@media (max-width: 640px) {
+    .lista-cabecera { flex-direction: column; align-items: stretch; }
+    .lista-buscar { flex-basis: auto; }
+    .col-codigo, .col-precio { width: auto; }
+    .tabla td, .tabla thead th { padding-left: 10px; padding-right: 10px; }
+}
+
+/* ------------------------------------------------------------ impresión */
+
+@page {
+    size: A4;
+    margin: 14mm 12mm;
+}
+
+@media print {
+    body.lista-usd { background: #fff; }
+    .lista { max-width: none; margin: 0; padding: 0; }
+    .lista-buscar { display: none; }
+    .lista h1 { font-size: 20pt; }
+    .tabla-marco { border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+    .tabla { font-size: 9.5pt; }
+    .tabla thead { display: table-header-group; } /* repite el encabezado en cada hoja */
+    .tabla thead th { position: static; padding: 2mm 3mm; }
+    .tabla td { padding: 1.3mm 3mm; }
+    .tabla tr { break-inside: avoid; page-break-inside: avoid; }
+    .tabla tr.grupo td { padding-top: 4mm; break-after: avoid; page-break-after: avoid; }
+}

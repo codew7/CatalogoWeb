@@ -10,29 +10,20 @@
       página empieza cada categoría.
    4. Carga las fotos y habilita el botón Imprimir / Guardar PDF.
 
-   Los helpers marcados «de catalogoRAW.js» repiten la lógica del catálogo
-   web: si cambian allá (columnas, stock, ofertas, imágenes), revisar acá.
+   La lectura de la hoja, el filtro de stock y las reglas del panel están en
+   catalogo-datos.js (compartido con lista-dolares.html). Los helpers
+   marcados «de catalogoRAW.js» repiten la lógica del catálogo web.
    ========================================================================== */
 (function () {
     'use strict';
 
-    // Columnas de la hoja (índice del array de cada fila). Ver catalogoRAW.js.
-    var COL = {
-        categoria: 0,   // A
-        imagenes: 1,    // B (varias URLs separadas por coma)
-        codigo: 2,      // C
-        nombre: 3,      // D
-        lista: 6,       // G (precio de lista: base del % de ahorro de la oferta)
-        oferta: 9,      // J
-        stock: 10,      // K
-        mayorista: 13,  // N
-        descripcion: 14,// O
-        medidas: 15     // P
-    };
+    var D = window.HPDatos;
+    var COL = D.COL;
+    var txt = D.txt, sinHTML = D.sinHTML, parsearMonto = D.parsearMonto,
+        cmsGet = D.cmsGet, formatearTel = D.formatearTel;
 
     var CACHE_VERSION = '2.2';          // igual que catalogoRAW.js
     var IMG_RESPALDO = 'no-disponible.png';
-    var ESPERA_CMS_MS = 4000;           // tope para esperar las reglas del panel
     var ESPERA_IMG_MS = 20000;          // tope por foto antes de usar el respaldo
 
     var CONTACTO = {
@@ -49,13 +40,10 @@
     var $progreso = document.getElementById('progreso');
     var $btn = document.getElementById('btnImprimir');
 
-    var hoy = new Date();
-    var FECHA = dosDigitos(hoy.getDate()) + '/' + dosDigitos(hoy.getMonth() + 1) + '/' + hoy.getFullYear();
-    var MES = hoy.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+    var FECHA = D.fecha;
+    var MES = D.hoy.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
 
     /* ------------------------------------------------------------ util */
-
-    function dosDigitos(n) { return (n < 10 ? '0' : '') + n; }
 
     function el(tag, clase, texto) {
         var n = document.createElement(tag);
@@ -63,10 +51,6 @@
         if (texto != null) n.textContent = texto;
         return n;
     }
-
-    function txt(v) { return String(v == null ? '' : v).trim(); }
-
-    function sinHTML(s) { return txt(String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')); }
 
     function estado(mensaje, tipo) {
         $estado.textContent = mensaje;
@@ -86,14 +70,6 @@
         $doc.appendChild(m);
     }
 
-    // de catalogoRAW.js · montos como vienen de la hoja ("11,210", "$ 11.210", "8.900,50")
-    function parsearMonto(valor) {
-        var limpio = String(valor == null ? '' : valor).replace(/[^0-9.,-]+/g, '');
-        if (/^-?\d{1,3}([.,]\d{3})+$/.test(limpio)) return parseFloat(limpio.replace(/[.,]/g, '')) || 0;
-        if (/^-?\d{1,3}(\.\d{3})*,\d{1,2}$/.test(limpio)) return parseFloat(limpio.replace(/\./g, '').replace(',', '.')) || 0;
-        return parseFloat(limpio.replace(/,/g, '')) || 0;
-    }
-
     function formatearPrecio(n) {
         return Math.round(n).toLocaleString('es-AR');
     }
@@ -108,91 +84,23 @@
         return url + (url.indexOf('?') !== -1 ? '&' : '?') + 'v=' + CACHE_VERSION;
     }
 
-    function cms() { return window.HPCMS || null; }
-
-    function cmsGet(ruta, porDefecto) {
-        try { return cms() ? cms().get(ruta, porDefecto) : porDefecto; } catch (e) { return porDefecto; }
-    }
-
-    function formatearTel(numero) {
-        try { if (cms()) return cms().formatearTel(numero); } catch (e) { /* nada */ }
-        return '+' + String(numero).replace(/\D+/g, '');
-    }
-
-    // de catalogoRAW.js · getStockDe() sin la regla del panel (va aparte)
-    function stockDe(fila) {
-        var n = parseInt(txt(fila[COL.stock]), 10);
-        return isNaN(n) ? 0 : n;
-    }
-
-    // 'ocultar' | 'sinStock' | null
-    function reglaPanel(fila) {
-        try { return cms() && typeof cms().reglaArticulo === 'function' ? cms().reglaArticulo(fila) : null; } catch (e) { return null; }
-    }
-
-    function ofertasPausadas() {
-        try { return !!(cms() && cms().ofertasPausadas()); } catch (e) { return false; }
-    }
-
     /* ------------------------------------------------------------ datos */
 
-    function leerHoja() {
-        var c = window.GOOGLE_SHEETS_CONFIG || (typeof GOOGLE_SHEETS_CONFIG !== 'undefined' ? GOOGLE_SHEETS_CONFIG : null);
-        if (!c) return Promise.reject(new Error('Falta config.js'));
-        var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + c.SPREADSHEET_ID +
-            '/values/' + encodeURIComponent(c.RANGO) + '?key=' + c.API_KEY;
-        return fetch(url, { cache: 'no-store' }).then(function (r) {
-            if (!r.ok) throw new Error('La hoja respondió ' + r.status);
-            return r.json();
-        }).then(function (data) {
-            return (data.values || []).filter(function (f) { return txt(f[COL.nombre]) !== ''; });
-        });
-    }
-
-    // Resuelve true si llegó la configuración del panel, false si se cumplió el tope.
-    function esperarCMS() {
-        return new Promise(function (resolver) {
-            var inicio = Date.now();
-            (function mirar() {
-                var h = cms();
-                if (h && typeof h.cargado === 'function' && h.cargado()) return resolver(true);
-                if (Date.now() - inicio > ESPERA_CMS_MS) return resolver(false);
-                setTimeout(mirar, 100);
-            })();
-        });
-    }
-
     function armarCategorias(filas) {
-        var conOfertas = !ofertasPausadas();
-        var porCategoria = new Map();
-        var total = 0;
-
-        filas.forEach(function (f) {
-            if (stockDe(f) <= 0 || reglaPanel(f)) return;
-            var cat = txt(f[COL.categoria]) || 'Otros';
+        var conOfertas = !D.ofertasPausadas();
+        return D.agrupar(filas, function (f) {
             var urls = txt(f[COL.imagenes]).split(',').map(txt).filter(Boolean);
-            var mayorista = parsearMonto(f[COL.mayorista]);
             var oferta = conOfertas ? parsearMonto(f[COL.oferta]) : 0;
-            var art = {
+            return {
                 codigo: txt(f[COL.codigo]),
                 nombre: txt(f[COL.nombre]),
                 descripcion: txt(f[COL.descripcion]),
                 medidas: txt(f[COL.medidas]),
-                mayorista: mayorista,
+                mayorista: parsearMonto(f[COL.mayorista]),
                 oferta: oferta > 0 ? oferta : 0,
                 imagenes: esImagenValida(urls[0]) ? urls : []
             };
-            if (!porCategoria.has(cat)) porCategoria.set(cat, []);
-            porCategoria.get(cat).push(art);
-            total++;
         });
-
-        var orden = function (a, b) { return a.localeCompare(b, 'es', { sensitivity: 'base', numeric: true }); };
-        var categorias = Array.from(porCategoria.keys()).sort(orden).map(function (nombre, i) {
-            var arts = porCategoria.get(nombre).sort(function (a, b) { return orden(a.nombre, b.nombre) || orden(a.codigo, b.codigo); });
-            return { nombre: nombre, id: 'cat-' + (i + 1), articulos: arts, hoja: null };
-        });
-        return { categorias: categorias, total: total };
     }
 
     /* ------------------------------------------------------------ bloques */
@@ -488,15 +396,11 @@
 
     /* ------------------------------------------------------------ arranque */
 
-    function aaaammdd() {
-        return hoy.getFullYear() + '-' + dosDigitos(hoy.getMonth() + 1) + '-' + dosDigitos(hoy.getDate());
-    }
-
     function iniciar() {
         progreso(.05);
-        Promise.all([leerHoja(), esperarCMS()]).then(function (r) {
-            var filas = r[0], conPanel = r[1];
-            var resumen = armarCategorias(filas);
+        D.cargar().then(function (r) {
+            var conPanel = r.conPanel;
+            var resumen = armarCategorias(r.filas);
             resumen.hayOfertas = resumen.categorias.some(function (c) { return c.articulos.some(function (a) { return a.oferta; }); });
 
             if (!resumen.total) {
@@ -514,7 +418,7 @@
                 var productos = armarProductos(resumen.categorias);
                 armarIndice(resumen, productos[0]);
                 var paginas = numerar(resumen);
-                document.title = 'Catalogo HomePoint ' + aaaammdd();
+                document.title = 'Catalogo HomePoint ' + D.fechaArchivo;
                 progreso(.1);
 
                 var hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es" data-cms-catalogo="mayorista" data-cms-modo="datos">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Lista de precios en dólares · HomePoint</title>
+    <link rel="icon" href="favicon.png" type="image/png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+    <!-- Paleta y barra de herramientas compartidas con el catálogo imprimible -->
+    <link rel="stylesheet" href="catalogo-imprimible.css">
+    <link rel="stylesheet" href="lista-dolares.css">
+
+    <!-- Firebase: sólo para leer las reglas del Panel Catálogos HomePoint -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" defer></script>
+    <script src="config.js"></script>
+    <!-- data-cms-modo="datos": el CMS no monta pop-ups, anuncios ni decoración -->
+    <script src="cms/catalogo-cms.js" defer></script>
+    <script src="catalogo-datos.js" defer></script>
+    <script src="lista-dolares.js" defer></script>
+</head>
+<body class="lista-usd">
+    <header class="barra" role="toolbar" aria-label="Opciones de la lista">
+        <div class="barra-info">
+            <img src="logo.png" alt="HomePoint" class="barra-logo">
+            <div>
+                <strong>Lista de precios en dólares</strong>
+                <span id="estado" class="barra-estado" aria-live="polite">Leyendo la lista de precios…</span>
+            </div>
+        </div>
+        <div class="barra-progreso" aria-hidden="true"><span id="progreso"></span></div>
+        <div class="barra-acciones">
+            <button id="btnImprimir" type="button" class="btn-secundario" disabled>Imprimir</button>
+            <button id="btnDescargar" type="button" class="btn-imprimir" disabled title="Descarga la lista completa en formato Excel (.xls)">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17zM5 19h14v2H5z"/></svg>
+                Descargar Excel (.xls)
+            </button>
+        </div>
+    </header>
+
+    <main class="lista">
+        <div class="lista-cabecera">
+            <div>
+                <p class="lista-eyebrow">HomePoint · Distribuidora Mayorista</p>
+                <h1>Lista de precios en dólares</h1>
+                <p class="lista-sub">Valores en <b>US$</b> · Artículos con stock · Vigente al <b id="fecha">—</b></p>
+            </div>
+            <label class="lista-buscar">
+                <span class="sr">Buscar</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+                <input id="buscar" type="search" placeholder="Buscar por código o nombre" autocomplete="off" disabled>
+            </label>
+        </div>
+
+        <div class="tabla-marco">
+            <table class="tabla" id="tabla">
+                <thead>
+                    <tr>
+                        <th class="col-codigo" scope="col">Código</th>
+                        <th class="col-nombre" scope="col">Artículo</th>
+                        <th class="col-precio" scope="col">Precio US$</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpo"></tbody>
+            </table>
+            <p id="sinResultados" class="sin-resultados" hidden>No hay artículos que coincidan con la búsqueda.</p>
+        </div>
+
+        <p class="lista-legal">Precios en dólares estadounidenses, sujetos a modificación sin previo aviso. El stock se confirma al momento de tomar el pedido.</p>
+    </main>
+
+    <noscript><p class="aviso-noscript">Esta página necesita JavaScript para armar la lista.</p></noscript>
+</body>
+</html>
