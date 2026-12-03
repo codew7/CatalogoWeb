@@ -76,7 +76,7 @@
             window.__productosPromise.catch(function () {});
         })();
     </script>
-    <!-- Panel de Catálogos (homepoint/catalogos): configuración remota de la interfaz.
+    <!-- Panel Catálogos HomePoint (homepoint/panel-catalogos-homepoint): configuración remota de la interfaz.
          Va antes de catalogo.js; si falla, la página sigue igual. -->
     <link rel="stylesheet" href="cms/catalogo-cms.css">
     <script src="cms/catalogo-cms.js" defer></script>
@@ -4914,25 +4914,28 @@
 
 <!-- Vitrina de ofertas · la llena pintarVitrinaOfertas() (catalogo.js) con los
      artículos que tienen valor en la columna J. Arranca oculta: si no hay
-     ofertas vigentes no aparece. -->
-<section class="ofertas-banda" id="ofertas" aria-labelledby="ofertasTitulo" hidden>
+     ofertas vigentes (o el panel las pausó) no aparece.
+     Panel Catálogos HomePoint: data-cms* = textos editables (grupo "Ofertas" de
+     homepoint/panel-catalogos-homepoint/js/schema.js). #ofertasCuenta y #ofertasTitulo NO llevan
+     data-cms: los reescribe catalogo.js con la cantidad (textos ofertasTituloUno/Varios). -->
+<section class="ofertas-banda" id="ofertas" aria-labelledby="ofertasTitulo" data-cms-ocultable="ofertasVitrina" hidden>
     <div class="ofertas-izq">
-        <span class="ofertas-eyebrow"><b aria-hidden="true"></b>Ofertas vigentes</span>
+        <span class="ofertas-eyebrow"><b aria-hidden="true"></b><span data-cms="ofertasEyebrow">Ofertas vigentes</span></span>
         <div class="ofertas-titular">
             <span class="ofertas-cuenta" id="ofertasCuenta" aria-hidden="true">00</span>
             <h2 id="ofertasTitulo">artículos a precio de oferta</h2>
         </div>
-        <p class="ofertas-bajada">Precios especiales sobre el valor de lista, hasta agotar stock.</p>
+        <p class="ofertas-bajada" data-cms="ofertasBajada" data-cms-ocultable="ofertasBajada">Precios especiales sobre el valor de lista, hasta agotar stock.</p>
 
         <div class="ofertas-ticket" role="note" aria-label="Condiciones de las ofertas">
-            <div class="ofertas-ticket-cab"><span>Condiciones</span><span>Importante</span></div>
-            <div class="ofertas-cond"><i class="fas fa-money-bill-wave" aria-hidden="true"></i>Solo pago en efectivo</div>
-            <div class="ofertas-cond"><i class="fas fa-store" aria-hidden="true"></i>Solo retirando en el local</div>
-            <p><strong>No acumulables</strong> con otros descuentos o beneficios. En pedidos con envío rige el precio de lista.</p>
+            <div class="ofertas-ticket-cab"><span data-cms="ofertasTicketTitulo">Condiciones</span><span data-cms="ofertasTicketMarca">Importante</span></div>
+            <div class="ofertas-cond" data-cms-ocultable="ofertasCond1"><i class="fas fa-money-bill-wave" aria-hidden="true" data-cms-icono="ofertasCond1Icono"></i><span data-cms="ofertasCond1">Solo pago en efectivo</span></div>
+            <div class="ofertas-cond" data-cms-ocultable="ofertasCond2"><i class="fas fa-store" aria-hidden="true" data-cms-icono="ofertasCond2Icono"></i><span data-cms="ofertasCond2">Solo retirando en el local</span></div>
+            <p data-cms="ofertasNota" data-cms-ocultable="ofertasNota"><strong>No acumulables</strong> con otros descuentos o beneficios. En pedidos con envío rige el precio de lista.</p>
         </div>
 
         <button type="button" class="ofertas-btn-ver" id="verTodasOfertas">
-            Ver todas las ofertas <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            <span data-cms="ofertasBoton">Ver todas las ofertas</span> <i class="fas fa-arrow-right" aria-hidden="true"></i>
         </button>
     </div>
 
@@ -4988,7 +4991,7 @@
                 <span class="switch-label">Solo disponibles</span>
             </label>
             <button type="button" id="filtroOfertas" class="chip-ofertas" aria-pressed="false" hidden>
-                <span>Ofertas</span><span class="chip-ofertas-n" id="filtroOfertasN">0</span>
+                <span data-cms="ofertasChip">Ofertas</span><span class="chip-ofertas-n" id="filtroOfertasN">0</span>
             </button>
             <button type="button" id="todos" class="btn-ghost">
                 <i class="fas fa-undo" aria-hidden="true"></i>
@@ -5001,8 +5004,8 @@
 
     <!-- Se muestra con el filtro "Ofertas" activo (setSoloOfertas en catalogo.js) -->
     <div class="ofertas-aviso-filtro" id="ofertasAvisoFiltro" role="note" hidden>
-        <strong>Mostrando ofertas</strong>
-        <span>Válidas únicamente abonando en efectivo y retirando por el local. No acumulables con otros descuentos o beneficios.</span>
+        <strong data-cms="ofertasAvisoTitulo">Mostrando ofertas</strong>
+        <span data-cms="ofertasAviso">Válidas únicamente abonando en efectivo y retirando por el local. No acumulables con otros descuentos o beneficios.</span>
     </div>
 
     <div class="grid" id="catalogo">
@@ -5840,7 +5843,7 @@ function continuarCheckout() {
 // Camino de envío: monto mínimo -> stock -> formulario completo de datos
 function continuarConEnvio() {
     // El mínimo de compra solo aplica a los envíos
-    // Valores del Panel de Catálogos, con los actuales como respaldo
+    // Valores del Panel Catálogos HomePoint, con los actuales como respaldo
     const minimoMonto = cmsValor('condiciones.minimo.monto', 50000);
     const minimoUnidades = cmsValor('condiciones.minimo.unidades', 0);
     const resumenMinimo = calcularResumenCarrito();
@@ -5972,7 +5975,7 @@ function mostrarModalConfirmacion() {
     pedidoDetalle.innerHTML = detalleHTML;
 
     // Aplicar descuento del 10%: solo en envíos, con total > $100.000 y 5 o más unidades
-    // Valores del Panel de Catálogos, con los actuales como respaldo
+    // Valores del Panel Catálogos HomePoint, con los actuales como respaldo
     const UMBRAL_DESCUENTO = cmsValor('condiciones.descuento.umbral', 100000);
     const UMBRAL_UNIDADES = cmsValor('condiciones.descuento.unidades', 5);
     const PORCENTAJE_DESCUENTO = cmsValor('condiciones.descuento.porcentaje', 10) / 100;

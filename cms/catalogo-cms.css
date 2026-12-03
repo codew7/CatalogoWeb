@@ -277,6 +277,12 @@
 .hpcms-insignia--azul    { background: #1d4ed8; }
 .hpcms-insignia--festivo { background: linear-gradient(120deg, #b91c1c, #15803d); }
 :root[data-theme="dark"] .hpcms-insignia--oscuro { background: #f4f5f6; color: #111827; }
+/* En una tarjeta en oferta (columna J) la etiqueta "Oferta" ocupa la esquina:
+   la insignia baja y queda debajo de ella. */
+.card--oferta > .hpcms-insignia { top: 50px; left: 12px; }
+@media (max-width: 600px) {
+    .card--oferta > .hpcms-insignia { top: 42px; left: 10px; }
+}
 
 /* ------------------------------------------------------- decoración */
 .hpcms-deco { position: fixed; inset: 0; z-index: 3500; pointer-events: none; overflow: hidden; transition: opacity .9s ease; }

@@ -9,7 +9,7 @@ const VALOR_MAYORISTA = "13";
 const CACHE_VERSION = "2.2"; // Incrementa este número cuando actualices imágenes
 const PEDIDOS_VERSION = "20260316"; // Versión para forzar actualización de pedidos.html en navegadores
 
-// Panel de Catálogos (cms/catalogo-cms.js): valor remoto con el actual como
+// Panel Catálogos HomePoint (cms/catalogo-cms.js): valor remoto con el actual como
 // respaldo. Si el panel no publicó nada o el script no cargó, devuelve el default.
 function cmsValor(ruta, porDefecto) {
     try { return window.HPCMS ? window.HPCMS.get(ruta, porDefecto) : porDefecto; } catch (e) { return porDefecto; }
@@ -29,6 +29,7 @@ function getCacheBustedURL(url) {
 // Función helper para leer el stock de un artículo (columna K, item[10])
 // Devuelve 0 si no hay dato o no es un número válido.
 function getStockDe(item) {
+    if (item && reglaArticulo(item)) return 0; // panel: oculto o «sin stock» en este catálogo
     if (!item || item[10] === undefined || item[10] === null || String(item[10]).trim() === '') return 0;
     const n = parseInt(String(item[10]).trim(), 10);
     return isNaN(n) ? 0 : n;
@@ -40,8 +41,29 @@ function getStockDe(item) {
 // data-ofertas="on" en <html>; catalogoLocal.html comparte este archivo y queda igual.
 // La oferta vale únicamente retirando por el local y pagando en efectivo, así que en
 // el carrito se cobra solo con entrega "retiro" (ver precioUnitarioCarrito).
-const OFERTAS_ACTIVAS = document.documentElement.dataset.ofertas === 'on';
+// OFERTAS_HABILITADAS dice si esta página muestra ofertas. ofertasActivas() además
+// consulta el Panel Catálogos HomePoint, que puede pausarlas (ofertas.pausadas / ofertas.hasta)
+// sin tocar la hoja: se evalúa cada vez porque la configuración cambia en vivo.
+const OFERTAS_HABILITADAS = document.documentElement.dataset.ofertas === 'on';
 const COLUMNA_OFERTA = 9;
+
+function ofertasActivas() {
+    if (!OFERTAS_HABILITADAS) return false;
+    try {
+        return !(window.HPCMS && typeof window.HPCMS.ofertasPausadas === 'function' && window.HPCMS.ofertasPausadas());
+    } catch (e) { return true; }
+}
+
+// Textos de las ofertas que arma este archivo (los del HTML los aplica el CMS)
+function textoOferta(clave, porDefecto) {
+    return String(cmsValor('textos.' + clave, porDefecto)).trim() || porDefecto;
+}
+
+function escaparHTML(s) {
+    const d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+}
 
 // Montos tal como vienen de la hoja ("11,210", "$ 11.210", "11210").
 // Si los separadores solo agrupan de a tres dígitos se toman como miles (con
@@ -59,9 +81,21 @@ function formatearMiles(n) {
     return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-// Devuelve los datos de la oferta del artículo, o null si no tiene.
+// Devuelve los datos de la oferta del artículo, o null si no tiene o están pausadas.
 function getOferta(item) {
-    if (!OFERTAS_ACTIVAS || !item) return null;
+    return ofertasActivas() ? leerOferta(item) : null;
+}
+
+// Precio de oferta (formateado) a guardar en el carrito. Se guarda aunque las
+// ofertas estén pausadas: así, al reanudarlas, el carrito vuelve a cobrarlo solo.
+function precioOfertaDe(item) {
+    const o = OFERTAS_HABILITADAS ? leerOferta(item) : null;
+    return o ? formatearMiles(o.oferta) : null;
+}
+
+// Oferta cargada en la hoja, sin mirar si están pausadas.
+function leerOferta(item) {
+    if (!item) return null;
     const crudo = item[COLUMNA_OFERTA];
     if (crudo === undefined || crudo === null || String(crudo).trim() === '') return null;
     const oferta = parsearMonto(crudo);
@@ -75,7 +109,7 @@ function getOferta(item) {
 // Con envío (o en modo edición, que siempre es un envío) rige el precio de lista,
 // y como el 10% de descuento corre solo en envíos, las dos cosas nunca se acumulan.
 function ofertaAplicadaEnCarrito(cartItem) {
-    return OFERTAS_ACTIVAS && !modoEdicion && tipoEntrega === 'retiro'
+    return ofertasActivas() && !modoEdicion && tipoEntrega === 'retiro'
         && !!cartItem && parsearMonto(cartItem.precioOferta) > 0;
 }
 
@@ -117,6 +151,28 @@ document.addEventListener('DOMContentLoaded', function() {
 // Main application variables
 const ITEMS_PER_PAGE = 30;
 
+// === Reglas de artículos (Panel Catálogos HomePoint → Ocultar artículos) ===
+// El panel puede ocultar artículos o categorías en este catálogo, o mostrarlos
+// "sin stock" aunque la hoja tenga. La regla la resuelve cms/catalogo-cms.js
+// (HPCMS.reglaArticulo) y se aplica en dos lugares:
+//   · productos = productosHoja sin los ocultos (grilla, búsqueda, categorías, vitrina)
+//   · getStockDe() devuelve 0 para ocultos y "sin stock", así también los frena
+//     validarStockCarrito(), que relee la hoja al enviar el pedido.
+// Sin panel (o sin reglas) todo queda como antes.
+function reglaArticulo(item) {
+    try {
+        return window.HPCMS && typeof window.HPCMS.reglaArticulo === 'function' ? window.HPCMS.reglaArticulo(item) : null;
+    } catch (e) { return null; }
+}
+
+function articuloOculto(item) {
+    return reglaArticulo(item) === 'ocultar';
+}
+
+let productosHoja = [];           // filas válidas de la hoja, antes de aplicar las reglas
+let aplicarFiltrosGlobal = null;  // aplicarFiltros() vive dentro de la carga de productos
+let _redibujoSilencioso = false;  // redibujo por cambio del panel: sin mover el scroll
+
 let productos = [];
 let datosFiltrados = []; // Variable para mantener los datos filtrados actuales
 let currentPage = 1;
@@ -148,7 +204,7 @@ function normalizarSucursalRetiro(valor) {
 
 function datosSucursalRetiro() {
     const base = SUCURSALES_RETIRO[sucursalRetiro];
-    // El número de cada sucursal se puede cambiar desde el Panel de Catálogos
+    // El número de cada sucursal se puede cambiar desde el Panel Catálogos HomePoint
     const numero = String(cmsValor('contacto.whatsapp.' + sucursalRetiro, '')).replace(/\D+/g, '');
     if (!numero || !window.HPCMS) return base;
     return Object.assign({}, base, {
@@ -422,7 +478,7 @@ _productosPromise
         if (!items || items.length === 0) throw new Error("No se encontraron datos en la hoja.");
         
         // y ordenar descendente por la fecha (índice 12 - columna M)
-            productos = items
+            productosHoja = items
                 .filter(item => (item[3] || '').toString().trim() !== '') // Excluir filas con columna D vacía
             .sort((a, b) => {
                 // Función para convertir fecha DD/MM/YYYY a objeto Date
@@ -453,6 +509,9 @@ _productosPromise
                 // Ordenar por fecha descendente (más recientes primero)
                 return dateB - dateA;
             });
+
+        // Reglas del panel: fuera los artículos ocultos en este catálogo
+        productos = productosHoja.filter(item => !articuloOculto(item));
         
         // Inicializar datosFiltrados con todos los productos
         datosFiltrados = productos;
@@ -462,9 +521,16 @@ _productosPromise
         
         mostrarPagina(1);
 
+        // Reglas de artículos del panel (ocultar / sin stock) en vivo
+        aplicarFiltrosGlobal = aplicarFiltros;
+        escucharReglasArticulos();
+
         // Vitrina de ofertas (solo catalogo.html); antes del refresco de stock de abajo,
         // que también recorre sus tarjetas
         pintarVitrinaOfertas();
+        // El panel puede pausar las ofertas o cambiar sus textos con la página abierta
+        aplicarFiltrosOfertas = aplicarFiltros;
+        escucharPanelOfertas();
 
         // Primero refrescar la información de stock, luego aplicar filtros
         // Esto previene la condición de carrera en navegadores móviles
@@ -700,15 +766,17 @@ function pintarVitrinaOfertas() {
     const seccion = document.getElementById('ofertas');
     const carril = document.getElementById('ofertasCarril');
     const chip = document.getElementById('filtroOfertas');
-    if (!OFERTAS_ACTIVAS || !seccion || !carril) return;
+    if (!OFERTAS_HABILITADAS || !seccion || !carril) return;
 
     const enOferta = productos.filter(item => getOferta(item));
     // Primero lo que se puede comprar; los agotados van al final
     const lista = enOferta.filter(item => getStockDe(item) > 0)
         .concat(enOferta.filter(item => getStockDe(item) <= 0));
 
+    // Sin ofertas en la hoja, o pausadas desde el panel
     if (lista.length === 0) {
         seccion.hidden = true;
+        carril.innerHTML = '';
         if (chip) chip.hidden = true;
         return;
     }
@@ -726,7 +794,9 @@ function pintarVitrinaOfertas() {
     const titulo = document.getElementById('ofertasTitulo');
     const chipN = document.getElementById('filtroOfertasN');
     if (cuenta) cuenta.textContent = String(n).padStart(2, '0');
-    if (titulo) titulo.textContent = n === 1 ? 'artículo a precio de oferta' : 'artículos a precio de oferta';
+    if (titulo) titulo.textContent = n === 1
+        ? textoOferta('ofertasTituloUno', 'artículo a precio de oferta')
+        : textoOferta('ofertasTituloVarios', 'artículos a precio de oferta');
     if (chipN) chipN.textContent = n;
 
     seccion.hidden = false;
@@ -759,6 +829,58 @@ function pintarVitrinaOfertas() {
     requestAnimationFrame(carril._actualizarProgreso);
 }
 
+// --- Cambios desde el Panel Catálogos HomePoint (pausa de ofertas y textos de tarjeta) ---
+let aplicarFiltrosOfertas = null; // aplicarFiltros() vive dentro de la carga de productos
+let _firmaPanelOfertas = null;
+
+function firmaPanelOfertas() {
+    return JSON.stringify([ofertasActivas(),
+        ['ofertaEtiqueta', 'ofertaSello', 'ofertaCondicion', 'ofertaNotaCarrito', 'ofertasTituloUno', 'ofertasTituloVarios']
+            .map(k => cmsValor('textos.' + k, ''))]);
+}
+
+function escucharPanelOfertas() {
+    if (!OFERTAS_HABILITADAS) return;
+    _firmaPanelOfertas = firmaPanelOfertas();
+    if (!window.HPCMS || typeof window.HPCMS.alCambiar !== 'function') return;
+    // alCambiar corre en cada aplicación del panel (y una vez por minuto, para las
+    // vigencias): solo se redibuja si cambió algo que afecte a las ofertas.
+    window.HPCMS.alCambiar(() => {
+        const firma = firmaPanelOfertas();
+        if (firma === _firmaPanelOfertas) return;
+        _firmaPanelOfertas = firma;
+        redibujarOfertas();
+    });
+}
+
+function redibujarOfertas() {
+    if (!productos.length) return;
+    pintarVitrinaOfertas();
+
+    // Pausadas con el filtro "Ofertas" puesto: se quita y se vuelve a filtrar
+    if (soloOfertas && !ofertasActivas()) {
+        setSoloOfertas(false);
+        if (aplicarFiltrosOfertas) { aplicarFiltrosOfertas(); refreshStockInfo(); }
+    } else {
+        // Misma página, sin mover el scroll (mostrarPagina() lo llevaría a los filtros)
+        const datos = datosFiltrados && datosFiltrados.length ? datosFiltrados : productos;
+        const inicio = (currentPage - 1) * ITEMS_PER_PAGE;
+        cargarGrid(datos.slice(inicio, inicio + ITEMS_PER_PAGE));
+        refreshStockInfo();
+    }
+
+    // Artículos que se sumaron al carrito con las ofertas pausadas: completar su precio
+    let cambiado = false;
+    carrito.forEach(cartItem => {
+        if (cartItem.precioOferta) return;
+        const producto = productos.find(p => String(p[2] || '').trim() === String(cartItem.codigo || '').trim());
+        const precio = precioOfertaDe(producto);
+        if (precio) { cartItem.precioOferta = precio; cambiado = true; }
+    });
+    actualizarCarrito();
+    if (cambiado) guardarCarritoLocal();
+}
+
 let primeraCarga = true;
 function mostrarPagina(pagina, datos = productos) {
     currentPage = pagina;
@@ -771,7 +893,7 @@ function mostrarPagina(pagina, datos = productos) {
     actualizarPaginacion(pagina, datos);
 
     // Solo hacer scroll si no se está escribiendo en el campo de búsqueda
-    if (document.activeElement !== document.getElementById('buscar')) {
+    if (!_redibujoSilencioso && document.activeElement !== document.getElementById('buscar')) {
         // Usar setTimeout para asegurar que el DOM se haya actualizado
         setTimeout(() => {
             if (primeraCarga) {
@@ -895,14 +1017,14 @@ function crearCard(item) {
 
             const tag = document.createElement('span');
             tag.className = 'oferta-tag';
-            tag.textContent = 'Oferta';
+            tag.textContent = textoOferta('ofertaEtiqueta', 'Oferta');
             card.appendChild(tag);
 
             if (oferta.ahorroPct > 0 && card.querySelector('img')) {
                 const sello = document.createElement('span');
                 sello.className = 'oferta-sello';
                 sello.setAttribute('aria-label', `${oferta.ahorroPct}% de ahorro`);
-                sello.innerHTML = `−${oferta.ahorroPct}%<small>Ahorro</small>`;
+                sello.innerHTML = `−${oferta.ahorroPct}%<small>${escaparHTML(textoOferta('ofertaSello', 'Ahorro'))}</small>`;
                 card.appendChild(sello);
             }
 
@@ -911,7 +1033,7 @@ function crearCard(item) {
             bloque.innerHTML = `
                 ${oferta.ahorroPct > 0 ? `<span class="oferta-antes">Lista <s>$${formatearMiles(oferta.lista)}</s></span>` : ''}
                 <span class="oferta-ahora"><small>$</small>${formatearMiles(oferta.oferta)}</span>
-                <span class="oferta-condicion">Efectivo · retiro en local</span>
+                <span class="oferta-condicion">${escaparHTML(textoOferta('ofertaCondicion', 'Efectivo · retiro en local'))}</span>
             `;
             card.appendChild(bloque);
         } else {
@@ -1026,7 +1148,7 @@ function crearCard(item) {
                     existe.cantidad = cantidad;
                 } else {
                     agregarAlCarrito(articulo.textContent, item[6], cantidad, item[2], item[0],
-                        oferta ? formatearMiles(oferta.oferta) : null);
+                        precioOfertaDe(item));
                     sincronizarGemelas(card);
                     return; // agregarAlCarrito ya guarda en Firebase si es modo edición
                 }
@@ -1183,7 +1305,7 @@ function sincronizarCardsConCarrito(excluir) {
 // Un artículo en oferta puede estar a la vez en la vitrina y en la grilla: al tocar
 // una tarjeta se acomodan las demás (la tocada sigue con su propia animación).
 function sincronizarGemelas(card) {
-    if (OFERTAS_ACTIVAS) sincronizarCardsConCarrito(card);
+    if (OFERTAS_HABILITADAS) sincronizarCardsConCarrito(card);
 }
 
 // Función para refrescar la información de stock en todas las tarjetas visibles
@@ -1264,9 +1386,9 @@ function reconciliarCarritoConStock() {
 
         // La oferta puede haber cambiado o terminado desde que se armó el carrito:
         // se toma siempre la vigente en la hoja.
-        if (OFERTAS_ACTIVAS) {
-            const oferta = getOferta(producto);
-            const vigente = oferta ? formatearMiles(oferta.oferta) : null;
+        // Se mira la hoja aunque estén pausadas: la pausa la resuelve ofertaAplicadaEnCarrito().
+        if (OFERTAS_HABILITADAS) {
+            const vigente = precioOfertaDe(producto);
             if ((cartItem.precioOferta || null) !== vigente) {
                 if (vigente) cartItem.precioOferta = vigente;
                 else delete cartItem.precioOferta;
@@ -1614,7 +1736,7 @@ function actualizarCarrito() {
         const precioUnitFmt = '$' + Math.round(precioUnitItem).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         const conOferta = ofertaAplicadaEnCarrito(item);
         // Artículo en oferta pero con envío: se cobra lista y se avisa por qué
-        const ofertaNoAplica = OFERTAS_ACTIVAS && !conOferta && parsearMonto(item.precioOferta) > 0;
+        const ofertaNoAplica = ofertasActivas() && !conOferta && parsearMonto(item.precioOferta) > 0;
 
         const itemInfo = document.createElement('div');
         itemInfo.className = 'cart-item-info';
@@ -1626,7 +1748,7 @@ function actualizarCarrito() {
                 <span class="cart-item-precio${conOferta ? ' es-oferta' : ''}">${precioUnitFmt}</span>
                 <span class="cart-item-cantidad">x${item.cantidad}</span>
             </span>
-            ${ofertaNoAplica ? `<span class="cart-item-nota-oferta">Oferta de $${item.precioOferta} solo retirando en el local y abonando en efectivo.</span>` : ''}
+            ${ofertaNoAplica ? `<span class="cart-item-nota-oferta">Oferta de $${item.precioOferta} ${escaparHTML(textoOferta('ofertaNotaCarrito', 'solo retirando en el local y abonando en efectivo.'))}</span>` : ''}
         `;
         
         const deleteBtn = document.createElement('button');
@@ -1997,7 +2119,7 @@ function limpiarCarrito() {
 // calcularTotalCarrito() (validación del monto mínimo) y el registro del último
 // pedido, así la cifra que se guarda es la misma que vio el cliente en pantalla.
 function calcularResumenCarrito() {
-    // Valores del Panel de Catálogos, con los actuales como respaldo
+    // Valores del Panel Catálogos HomePoint, con los actuales como respaldo
     const UMBRAL_DESCUENTO = cmsValor('condiciones.descuento.umbral', 100000);
     const UMBRAL_UNIDADES = cmsValor('condiciones.descuento.unidades', 5);
     const PORCENTAJE_DESCUENTO = cmsValor('condiciones.descuento.porcentaje', 10) / 100;
@@ -2715,3 +2837,65 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 });
+
+// --- Reglas de artículos: cambios en vivo desde el panel ---
+let _firmaReglasArticulos = null;
+
+function firmaReglasArticulos() {
+    try {
+        return window.HPCMS && typeof window.HPCMS.firmaReglasArticulos === 'function' ? window.HPCMS.firmaReglasArticulos() : '';
+    } catch (e) { return ''; }
+}
+
+function escucharReglasArticulos() {
+    _firmaReglasArticulos = firmaReglasArticulos();
+    if (!window.HPCMS || typeof window.HPCMS.alCambiar !== 'function') return;
+    // alCambiar corre en cada aplicación del panel y una vez por minuto (vigencias)
+    window.HPCMS.alCambiar(() => {
+        const firma = firmaReglasArticulos();
+        if (firma === _firmaReglasArticulos) return;
+        _firmaReglasArticulos = firma;
+        reaplicarReglasArticulos();
+    });
+}
+
+function reaplicarReglasArticulos() {
+    if (!productosHoja.length) return;
+    productos = productosHoja.filter(item => !articuloOculto(item));
+    actualizarOpcionesCategorias();
+
+    const pagina = currentPage;
+    _redibujoSilencioso = true;
+    try {
+        if (aplicarFiltrosGlobal) aplicarFiltrosGlobal();
+        else { datosFiltrados = productos; mostrarPagina(1, datosFiltrados); }
+        const total = Math.max(1, Math.ceil(datosFiltrados.length / ITEMS_PER_PAGE));
+        if (pagina > 1) mostrarPagina(Math.min(pagina, total), datosFiltrados);
+    } finally {
+        _redibujoSilencioso = false;
+    }
+
+    if (typeof pintarVitrinaOfertas === 'function') pintarVitrinaOfertas();
+    refreshStockInfo();
+    // Quita del carrito lo que quedó oculto o sin stock
+    reconciliarCarritoConStock();
+}
+
+// Rearma el <select id="categorias"> con las categorías que quedan visibles
+// (el panel lateral de categorías lo copia en cada apertura).
+function actualizarOpcionesCategorias() {
+    const select = document.getElementById('categorias');
+    if (!select) return;
+    const actual = select.value;
+    const categorias = Array.from(new Set(productos.map(item => item[0])))
+        .filter(c => c && String(c).trim() !== '')
+        .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+    Array.from(select.options).forEach(o => { if (o.value !== 'todos') o.remove(); });
+    categorias.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c;
+        o.textContent = c;
+        select.appendChild(o);
+    });
+    select.value = categorias.includes(actual) ? actual : 'todos';
+}

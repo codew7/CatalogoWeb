@@ -1,11 +1,13 @@
 /* ==========================================================================
-   catalogo-cms.js · runtime del Panel de Catálogos (homepoint/catalogos)
+   catalogo-cms.js · runtime de Panel Catálogos HomePoint (homepoint/panel-catalogos-homepoint)
    --------------------------------------------------------------------------
    Lee la configuración publicada en Firebase RTDB
        catalogoCMS/publicado/{mayorista|interior}
    y la aplica sobre la página: barra de anuncios, pop-ups, banners, textos,
    contacto, condiciones comerciales, pausa de pedidos, color de acento,
-   decoración de temporada e insignias en productos.
+   decoración de temporada, insignias en productos, pausa de ofertas
+   (columna J; la vitrina y los precios los dibuja catalogo.js) y reglas de
+   artículos (ocultar o mostrar sin stock, por catálogo).
 
    Regla de oro: si no hay configuración, o algo falla (sin red, JSON
    inválido, error de código), la página se comporta exactamente igual que
@@ -19,6 +21,11 @@
 
    Modo vista previa (?cmsPreview=1): no lee la base. Recibe el borrador por
    postMessage desde el panel y bloquea el envío de pedidos.
+
+   Modo solo datos (<html data-cms-modo="datos">): lo usa catalogo-imprimible.html.
+   Lee la configuración y expone HPCMS (reglas de artículos, pausa de ofertas,
+   contacto, textos), pero no monta nada en la página: ni pop-ups, ni anuncios,
+   ni decoración, ni banners. Sólo aplica el color de acento.
    ========================================================================== */
 (function () {
     'use strict';
@@ -26,6 +33,7 @@
     var html = document.documentElement;
     var CATALOGO = html.getAttribute('data-cms-catalogo') || 'mayorista';
     var PREVIEW = /[?&]cmsPreview=1(&|$)/.test(location.search);
+    var SOLO_DATOS = html.getAttribute('data-cms-modo') === 'datos';
     var CLAVE_CACHE = 'hpcms:' + CATALOGO;
     var RUTA_DB = 'catalogoCMS/publicado/' + CATALOGO;
     var ORIGENES_PANEL = [
@@ -39,6 +47,7 @@
     var listo = false;           // DOM listo para aplicar
     var originales = new WeakMap(); // nodo -> { html, href, ... } antes del primer override
     var oyentes = [];
+    var cargadoDeRed = false;    // ya llegó (o falló) la primera lectura de Firebase
 
     /* ---------------------------------------------------------------- util */
 
@@ -81,6 +90,14 @@
         if (desde && t < desde) return false;
         if (hasta && t > hasta) return false;
         return true;
+    }
+
+    // Ofertas pausadas desde el panel: ofertas.pausadas, opcionalmente dentro de
+    // una ventana desde/hasta (al llegar "hasta" se reanudan solas).
+    function ofertasPausadas() {
+        var o = cfg && cfg.ofertas;
+        if (!o || o.pausadas !== true) return false;
+        return vigente({ desde: o.desde, hasta: o.hasta });
     }
 
     function lista(v) {
@@ -704,7 +721,7 @@
             else if (p.ctaTipo === 'whatsapp') href = soloDigitos(p.ctaValor) ? urlWhatsApp(p.ctaValor) + (p.ctaMensaje ? '&text=' + encodeURIComponent(p.ctaMensaje) : '') : '';
             cta = href
                 ? '<a class="hpcms-dlg-cta" href="' + href + '" target="_blank" rel="noopener">' + (p.ctaTipo === 'whatsapp' ? '<i class="fab fa-whatsapp" aria-hidden="true"></i> ' : '') + texto(p.ctaTexto) + '</a>'
-                : '<button type="button" class="hpcms-dlg-cta" data-accion="' + (p.ctaTipo === 'categoria' ? 'categoria' : 'cerrar') + '">' + texto(p.ctaTexto) + '</button>';
+                : '<button type="button" class="hpcms-dlg-cta" data-accion="' + (p.ctaTipo === 'categoria' || p.ctaTipo === 'ofertas' ? p.ctaTipo : 'cerrar') + '">' + texto(p.ctaTexto) + '</button>';
         }
         raiz.innerHTML =
             (formato === 'toast' ? '' : '<div class="hpcms-dlg-velo" data-accion="cerrar"></div>') +
@@ -742,6 +759,7 @@
             }
             if (accion === 'categoria') irACategoria(p.ctaValor);
             cerrar();
+            if (accion === 'ofertas') irAOfertas();
         });
         document.addEventListener('keydown', alTeclado);
         document.body.appendChild(raiz);
@@ -765,6 +783,15 @@
         raiz.classList.add('is-cerrando');
         if (dialogoAbierto === raiz) dialogoAbierto = null;
         setTimeout(function () { if (raiz.parentNode) raiz.remove(); }, sinMovimiento() ? 10 : 260);
+    }
+
+    // Mismo efecto que "Ver todas las ofertas" de la vitrina (filtro Ofertas + scroll).
+    // Sin ofertas vigentes el chip está oculto y el botón sólo cierra el pop-up.
+    function irAOfertas() {
+        var chip = document.getElementById('filtroOfertas');
+        var btn = document.getElementById('verTodasOfertas');
+        if (!btn || !chip || chip.hidden || ofertasPausadas()) return;
+        setTimeout(function () { btn.click(); }, sinMovimiento() ? 0 : 200);
     }
 
     function irACategoria(cat) {
@@ -940,11 +967,14 @@
     }
     function aplicarInsignias() {
         var reglas = lista(cfg && cfg.insignias).filter(vigente).filter(function (r) { return r.texto && r.valores; });
-        var grid = document.getElementById('catalogo');
-        if (!grid) return;
+        // La grilla y el carril de la vitrina de ofertas (un artículo puede estar en los dos)
+        var contenedores = ['catalogo', 'ofertasCarril'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+        if (!contenedores.length) return;
         var pintar = function () {
             var cats = reglas.some(function (r) { return r.tipo === 'categoria'; }) ? mapaCategorias() : {};
-            grid.querySelectorAll('.card').forEach(function (card) {
+            var cards = [];
+            contenedores.forEach(function (c) { Array.prototype.push.apply(cards, c.querySelectorAll('.card')); });
+            cards.forEach(function (card) {
                 var previa = card.querySelector('.hpcms-insignia');
                 var input = card.querySelector('input[type="hidden"]');
                 var codigo = input ? String(input.value).trim() : '';
@@ -968,12 +998,75 @@
         pintarInsignias = pintar;
         pintar();
         if (!observadorGrid) {
+            var observar = function () { contenedores.forEach(function (c) { observadorGrid.observe(c, { childList: true }); }); };
             observadorGrid = new MutationObserver(function () {
                 observadorGrid.disconnect();
-                try { if (pintarInsignias) pintarInsignias(); } finally { observadorGrid.observe(grid, { childList: true }); }
+                try { if (pintarInsignias) pintarInsignias(); } finally { observar(); }
             });
-            observadorGrid.observe(grid, { childList: true });
+            observar();
         }
+    }
+
+    // 11b · Reglas de artículos: ocultar o mostrar «sin stock» por código, categoría
+    // o nombre. Las consulta el JS del catálogo (getStockDe y la lista de productos)
+    // fila por fila, así que el resultado se cachea por fila y versión de reglas.
+    var reglas = [];
+    var reglasFirma = '';
+    var reglasVersion = 0;
+    var reglasCfg;              // cfg con el que se armaron (undefined = nunca)
+    var reglasArmadas = 0;      // ms: se rearman cada 30 s por las vigencias
+    var reglasPorFila = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+    function normalizarTxt(s) {
+        var t = String(s == null ? '' : s).toLowerCase();
+        try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) { /* nada */ }
+        return t.replace(/\s+/g, ' ').trim();
+    }
+
+    function armarReglas() {
+        var t = ahora();
+        if (reglasCfg === cfg && t - reglasArmadas < 30000) return;
+        reglasCfg = cfg;
+        reglasArmadas = t;
+        var nuevas = lista(cfg && cfg.articulos).filter(vigente).map(function (r) {
+            var tipo = /^(codigos|categoria|nombre)$/.test(r.tipo) ? r.tipo : 'codigos';
+            return {
+                accion: r.accion === 'sinStock' ? 'sinStock' : 'ocultar',
+                tipo: tipo,
+                valores: String(r.valores || '').split(/[,\n;]+/).map(normalizarTxt).filter(Boolean)
+            };
+        }).filter(function (r) { return r.valores.length; });
+        var firma = JSON.stringify(nuevas);
+        if (firma !== reglasFirma) { reglasFirma = firma; reglas = nuevas; reglasVersion++; }
+    }
+
+    // fila de la hoja → 'ocultar' | 'sinStock' | null. Si coincide con las dos, gana ocultar.
+    function reglaArticulo(fila) {
+        if (!fila || typeof fila !== 'object') return null;
+        armarReglas();
+        if (!reglas.length) return null;
+        var cache = reglasPorFila && reglasPorFila.get(fila);
+        if (cache && cache.v === reglasVersion) return cache.r;
+        var codigo = normalizarTxt(fila[2]);
+        var categoria = normalizarTxt(fila[0]);
+        var nombre = normalizarTxt(fila[3]);
+        var res = null;
+        for (var i = 0; i < reglas.length; i++) {
+            var r = reglas[i];
+            var coincide = r.tipo === 'categoria' ? r.valores.indexOf(categoria) !== -1
+                : r.tipo === 'nombre' ? r.valores.some(function (v) { return nombre.indexOf(v) !== -1; })
+                : r.valores.indexOf(codigo) !== -1;
+            if (!coincide) continue;
+            res = r.accion;
+            if (res === 'ocultar') break;
+        }
+        if (reglasPorFila) reglasPorFila.set(fila, { v: reglasVersion, r: res });
+        return res;
+    }
+
+    function firmaReglasArticulos() {
+        armarReglas();
+        return reglasFirma;
     }
 
     // 12 · Cinta de vista previa
@@ -989,7 +1082,7 @@
     function aplicarTodo() {
         if (!listo) return;
         // Textos y FAQ antes que los valores: pueden reponer HTML que contiene [data-cms-valor]
-        var modulos = [aplicarApariencia, aplicarTextos, aplicarFAQ, aplicarValores, aplicarContacto, aplicarAnuncios,
+        var modulos = SOLO_DATOS ? [aplicarApariencia] : [aplicarApariencia, aplicarTextos, aplicarFAQ, aplicarValores, aplicarContacto, aplicarAnuncios,
             aplicarBanners, aplicarEstado, aplicarDecoracion, aplicarInsignias, cintaPreview];
         modulos.forEach(function (m) {
             try { m(); } catch (e) { if (window.console) console.warn('[HPCMS] ' + (m.name || 'módulo') + ':', e); }
@@ -1004,9 +1097,10 @@
         if (desdeRed && !PREVIEW) {
             if (cfg) ls(CLAVE_CACHE, JSON.stringify(cfg)); else ls(CLAVE_CACHE, null);
         }
+        if (desdeRed) cargadoDeRed = true;
         if (antes !== JSON.stringify(cfg) || !desdeRed) {
             aplicarTodo();
-            programarPopups();
+            if (!SOLO_DATOS) programarPopups();
         }
     }
 
@@ -1040,6 +1134,7 @@
             db.ref(RUTA_DB).on('value', function (snap) {
                 establecer(snap.val(), true);
             }, function (err) {
+                cargadoDeRed = true;
                 if (window.console) console.warn('[HPCMS] sin acceso a la configuración:', err && err.code);
             });
         } catch (e) {
@@ -1049,6 +1144,11 @@
 
     function iniciar() {
         listo = true;
+        if (SOLO_DATOS) {
+            aplicarTodo();
+            conectar();
+            return;
+        }
         try { protegerFlujoPedido(); } catch (e) { /* nada */ }
         aplicarTodo();
         programarPopups();
@@ -1065,7 +1165,11 @@
         preview: PREVIEW,
         get: get,
         config: function () { return cfg; },
+        cargado: function () { return cargadoDeRed; },
         pedidosPausados: pedidosPausados,
+        ofertasPausadas: ofertasPausadas,
+        reglaArticulo: reglaArticulo,
+        firmaReglasArticulos: firmaReglasArticulos,
         waUrl: function (clave, porDefecto) {
             var num = soloDigitos(leerRuta(cfg, 'contacto.whatsapp.' + clave));
             return num ? urlWhatsApp(num) : porDefecto;

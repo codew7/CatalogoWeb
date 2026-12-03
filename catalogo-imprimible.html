@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es" data-cms-catalogo="mayorista" data-ofertas="on" data-cms-modo="datos">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Catálogo HomePoint · versión para imprimir</title>
+    <link rel="icon" href="favicon.png" type="image/png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+    <link rel="stylesheet" href="catalogo-imprimible.css">
+
+    <!-- Firebase: sólo para leer la configuración del Panel Catálogos HomePoint
+         (reglas de artículos, pausa de ofertas, contacto). -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" defer></script>
+    <script src="config.js"></script>
+    <!-- data-cms-modo="datos": el CMS no monta pop-ups, anuncios ni decoración -->
+    <script src="cms/catalogo-cms.js" defer></script>
+    <script src="catalogo-imprimible.js" defer></script>
+</head>
+<body>
+    <!-- Barra de herramientas: sólo en pantalla, no se imprime -->
+    <header class="barra" role="toolbar" aria-label="Opciones de impresión">
+        <div class="barra-info">
+            <img src="logo.png" alt="HomePoint" class="barra-logo">
+            <div>
+                <strong>Catálogo para imprimir</strong>
+                <span id="estado" class="barra-estado" aria-live="polite">Leyendo la lista de precios…</span>
+            </div>
+        </div>
+        <div class="barra-progreso" aria-hidden="true"><span id="progreso"></span></div>
+        <div class="barra-acciones">
+            <details class="barra-ayuda">
+                <summary>¿Cómo guardar el PDF?</summary>
+                <div class="barra-ayuda-panel">
+                <ol>
+                    <li>Tocá <b>Imprimir / Guardar PDF</b>.</li>
+                    <li>Destino: <b>Guardar como PDF</b>.</li>
+                    <li>Tamaño del papel: <b>A4</b> · Márgenes: <b>Ninguno</b>.</li>
+                    <li>En “Más opciones”, activá <b>Gráficos de fondo</b>.</li>
+                </ol>
+                <p>Se ve mejor desde Chrome o Edge en una computadora.</p>
+                </div>
+            </details>
+            <button id="btnImprimir" type="button" class="btn-imprimir" disabled>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M6 2h12v5H6zM4 8h16a2 2 0 0 1 2 2v7h-4v5H6v-5H2v-7a2 2 0 0 1 2-2zm4 9v3h8v-5H8zm10-6.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>
+                Imprimir / Guardar PDF
+            </button>
+        </div>
+    </header>
+
+    <main id="documento" class="documento" aria-label="Vista previa del catálogo"></main>
+
+    <noscript><p class="aviso-noscript">Esta página necesita JavaScript para armar el catálogo.</p></noscript>
+</body>
+</html>

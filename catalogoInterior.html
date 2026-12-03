@@ -103,7 +103,7 @@
             window.__productosPromise.catch(function () {});
         })();
     </script>
-    <!-- Panel de Catálogos (homepoint/catalogos): configuración remota de la interfaz.
+    <!-- Panel Catálogos HomePoint (homepoint/panel-catalogos-homepoint): configuración remota de la interfaz.
          Va antes de catalogoInterior.js; si falla, la página sigue igual. -->
     <link rel="stylesheet" href="cms/catalogo-cms.css">
     <script src="cms/catalogo-cms.js" defer></script>
@@ -5506,7 +5506,7 @@ function continuarConEnvio() {
     // El mínimo de compra solo aplica a los envíos: $90.000 y al menos 3
     // artículos o unidades en total (iguales o distintos)
     const resumenCarrito = calcularResumenCarrito();
-    // Valores del Panel de Catálogos, con los actuales como respaldo
+    // Valores del Panel Catálogos HomePoint, con los actuales como respaldo
     const minimoMonto = cmsValor('condiciones.minimo.monto', 90000);
     const minimoUnidades = cmsValor('condiciones.minimo.unidades', 3);
     if (resumenCarrito.totalBruto < minimoMonto || resumenCarrito.unidades < minimoUnidades) {

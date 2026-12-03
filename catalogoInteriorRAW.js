@@ -9,7 +9,7 @@ const OFERTA_INTERIOR = "4";
 const CACHE_VERSION = "2.2"; // Incrementa este número cuando actualices imágenes
 const PEDIDOS_VERSION = "20260316"; // Versión para forzar actualización de pedidos.html en navegadores
 
-// Panel de Catálogos (cms/catalogo-cms.js): valor remoto con el actual como
+// Panel Catálogos HomePoint (cms/catalogo-cms.js): valor remoto con el actual como
 // respaldo. Si el panel no publicó nada o el script no cargó, devuelve el default.
 function cmsValor(ruta, porDefecto) {
     try { return window.HPCMS ? window.HPCMS.get(ruta, porDefecto) : porDefecto; } catch (e) { return porDefecto; }
@@ -48,6 +48,7 @@ function getCacheBustedURL(url) {
 // Función helper para leer el stock de un artículo (columna K, item[10])
 // Devuelve 0 si no hay dato o no es un número válido.
 function getStockDe(item) {
+    if (item && reglaArticulo(item)) return 0; // panel: oculto o «sin stock» en este catálogo
     if (!item || item[10] === undefined || item[10] === null || String(item[10]).trim() === '') return 0;
     const n = parseInt(String(item[10]).trim(), 10);
     return isNaN(n) ? 0 : n;
@@ -85,6 +86,28 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Main application variables
 const ITEMS_PER_PAGE = 30;
+
+// === Reglas de artículos (Panel Catálogos HomePoint → Ocultar artículos) ===
+// El panel puede ocultar artículos o categorías en este catálogo, o mostrarlos
+// "sin stock" aunque la hoja tenga. La regla la resuelve cms/catalogo-cms.js
+// (HPCMS.reglaArticulo) y se aplica en dos lugares:
+//   · productos = productosHoja sin los ocultos (grilla, búsqueda, categorías, vitrina)
+//   · getStockDe() devuelve 0 para ocultos y "sin stock", así también los frena
+//     validarStockCarrito(), que relee la hoja al enviar el pedido.
+// Sin panel (o sin reglas) todo queda como antes.
+function reglaArticulo(item) {
+    try {
+        return window.HPCMS && typeof window.HPCMS.reglaArticulo === 'function' ? window.HPCMS.reglaArticulo(item) : null;
+    } catch (e) { return null; }
+}
+
+function articuloOculto(item) {
+    return reglaArticulo(item) === 'ocultar';
+}
+
+let productosHoja = [];           // filas válidas de la hoja, antes de aplicar las reglas
+let aplicarFiltrosGlobal = null;  // aplicarFiltros() vive dentro de la carga de productos
+let _redibujoSilencioso = false;  // redibujo por cambio del panel: sin mover el scroll
 
 let productos = [];
 let datosFiltrados = []; // Variable para mantener los datos filtrados actuales
@@ -350,7 +373,7 @@ _productosPromise
         if (!items || items.length === 0) throw new Error("No se encontraron datos en la hoja.");
         
         // y ordenar descendente por la fecha (índice 12 - columna M)
-            productos = items
+            productosHoja = items
                 .filter(item => (item[3] || '').toString().trim() !== '') // Excluir filas con columna D vacía
                 .filter(item => (item[0] || '').toString().trim().toLowerCase() !== 'moda') // Ocultar la categoría Moda
             .sort((a, b) => {
@@ -382,6 +405,9 @@ _productosPromise
                 // Ordenar por fecha descendente (más recientes primero)
                 return dateB - dateA;
             });
+
+        // Reglas del panel: fuera los artículos ocultos en este catálogo
+        productos = productosHoja.filter(item => !articuloOculto(item));
         
         // Inicializar datosFiltrados con todos los productos
         datosFiltrados = productos;
@@ -390,6 +416,10 @@ _productosPromise
         window.scrollTo(0, 0);
         
         mostrarPagina(1);
+
+        // Reglas de artículos del panel (ocultar / sin stock) en vivo
+        aplicarFiltrosGlobal = aplicarFiltros;
+        escucharReglasArticulos();
         
         // Primero refrescar la información de stock, luego aplicar filtros
         // Esto previene la condición de carrera en navegadores móviles
@@ -593,7 +623,7 @@ function mostrarPagina(pagina, datos = productos) {
     actualizarPaginacion(pagina, datos);
 
     // Solo hacer scroll si no se está escribiendo en el campo de búsqueda
-    if (document.activeElement !== document.getElementById('buscar')) {
+    if (!_redibujoSilencioso && document.activeElement !== document.getElementById('buscar')) {
         // Usar setTimeout para asegurar que el DOM se haya actualizado
         setTimeout(() => {
             if (primeraCarga) {
@@ -2506,3 +2536,65 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 });
+
+// --- Reglas de artículos: cambios en vivo desde el panel ---
+let _firmaReglasArticulos = null;
+
+function firmaReglasArticulos() {
+    try {
+        return window.HPCMS && typeof window.HPCMS.firmaReglasArticulos === 'function' ? window.HPCMS.firmaReglasArticulos() : '';
+    } catch (e) { return ''; }
+}
+
+function escucharReglasArticulos() {
+    _firmaReglasArticulos = firmaReglasArticulos();
+    if (!window.HPCMS || typeof window.HPCMS.alCambiar !== 'function') return;
+    // alCambiar corre en cada aplicación del panel y una vez por minuto (vigencias)
+    window.HPCMS.alCambiar(() => {
+        const firma = firmaReglasArticulos();
+        if (firma === _firmaReglasArticulos) return;
+        _firmaReglasArticulos = firma;
+        reaplicarReglasArticulos();
+    });
+}
+
+function reaplicarReglasArticulos() {
+    if (!productosHoja.length) return;
+    productos = productosHoja.filter(item => !articuloOculto(item));
+    actualizarOpcionesCategorias();
+
+    const pagina = currentPage;
+    _redibujoSilencioso = true;
+    try {
+        if (aplicarFiltrosGlobal) aplicarFiltrosGlobal();
+        else { datosFiltrados = productos; mostrarPagina(1, datosFiltrados); }
+        const total = Math.max(1, Math.ceil(datosFiltrados.length / ITEMS_PER_PAGE));
+        if (pagina > 1) mostrarPagina(Math.min(pagina, total), datosFiltrados);
+    } finally {
+        _redibujoSilencioso = false;
+    }
+
+    if (typeof pintarVitrinaOfertas === 'function') pintarVitrinaOfertas();
+    refreshStockInfo();
+    // Quita del carrito lo que quedó oculto o sin stock
+    reconciliarCarritoConStock();
+}
+
+// Rearma el <select id="categorias"> con las categorías que quedan visibles
+// (el panel lateral de categorías lo copia en cada apertura).
+function actualizarOpcionesCategorias() {
+    const select = document.getElementById('categorias');
+    if (!select) return;
+    const actual = select.value;
+    const categorias = Array.from(new Set(productos.map(item => item[0])))
+        .filter(c => c && String(c).trim() !== '')
+        .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+    Array.from(select.options).forEach(o => { if (o.value !== 'todos') o.remove(); });
+    categorias.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c;
+        o.textContent = c;
+        select.appendChild(o);
+    });
+    select.value = categorias.includes(actual) ? actual : 'todos';
+}
