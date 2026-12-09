@@ -26,6 +26,9 @@
    Lee la configuración y expone HPCMS (reglas de artículos, pausa de ofertas,
    contacto, textos), pero no monta nada en la página: ni pop-ups, ni anuncios,
    ni decoración, ni banners. Sólo aplica el color de acento.
+
+   Los dibujos de las temporadas (Navidad, Día de la Madre…) están aparte, en
+   cms/temporadas.json, y sólo se bajan cuando hay una activa.
    ========================================================================== */
 (function () {
     'use strict';
@@ -36,6 +39,8 @@
     var SOLO_DATOS = html.getAttribute('data-cms-modo') === 'datos';
     var CLAVE_CACHE = 'hpcms:' + CATALOGO;
     var RUTA_DB = 'catalogoCMS/publicado/' + CATALOGO;
+    // Carpeta de este script (para bajar temporadas.json desde el mismo lugar)
+    var BASE_CMS = ((document.currentScript && document.currentScript.src) || 'cms/').replace(/[^/]*$/, '');
     var ORIGENES_PANEL = [
         /^https:\/\/(www\.)?homepoint-admin\.dev\.ar$/,
         /^https:\/\/(www\.)?home-point-admin\.dev\.ar$/,
@@ -898,6 +903,14 @@
     }
 
     // 10 · Decoración de temporada
+    // Dos familias:
+    //   · Efectos simples (SIMBOLOS): caracteres que caen. No bajan nada.
+    //   · Temporadas (Navidad, Día de la Madre…): dibujos de cms/temporadas.json,
+    //     que sólo se descarga si hay una activa. Se edita en
+    //     scripts/generar-temporadas.mjs.
+    // Para no cargar al navegador: todo se anima con transform/translate/opacity
+    // (los mueve la placa de video, sin recalcular la página), los SVG van como
+    // <img> (se dibujan una vez) y nada queda corriendo cuando termina.
     var SIMBOLOS = {
         nieve: ['❄', '❅', '❆', '•'],
         confeti: ['■', '●', '▲', '◆'],
@@ -907,49 +920,213 @@
         globos: ['🎈', '🎉']
     };
     var COLORES_CONFETI = ['#e11d48', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#f97316'];
-    function aplicarDecoracion() {
-        var d = (cfg && cfg.apariencia && cfg.apariencia.decoracion) || {};
-        var capa = document.getElementById('hpcms-deco');
-        var guir = document.getElementById('hpcms-guirnalda');
-        var tipo = d.tipo || 'ninguna';
-        var activa = tipo !== 'ninguna' && vigente({ desde: d.desde, hasta: d.hasta });
-        var firma = tipo + (d.intensidad || '') + (d.guirnalda ? 'g' : '');
+    var DURACION_DECO = 16000;
+    var temporadas = null;        // contenido de temporadas.json
+    var pidiendoTemporadas = false;
+    var decoHecha = '';           // firma ya mostrada: «sólo al entrar» no se repite en cada repaso
+    var decoForzada = false;      // vista previa: mostrarla aunque esté fuera de fecha
+    var decoTimers = [];
+    var vigiaScroll = null;
+    var decoEspera = null;
+    var inicioPagina = Date.now();
 
-        if (guir && (!activa || !d.guirnalda)) guir.remove();
-        if (activa && d.guirnalda && !document.getElementById('hpcms-guirnalda')) {
-            guir = el('div', 'hpcms-guirnalda');
-            guir.id = 'hpcms-guirnalda';
-            guir.setAttribute('aria-hidden', 'true');
+    // La ventana de bienvenida tapa toda la pantalla: si la animación arranca
+    // detrás, quien entra por primera vez no la ve. Se abre a los 500 ms de
+    // cargar, así que en el primer segundo también cuenta si está por abrirse.
+    function bienvenidaTapa() {
+        var w = document.getElementById('welcomeOverlay');
+        if (!w || decoForzada) return false;
+        if (w.style.display === 'flex') return true;
+        return Date.now() - inicioPagina < 1200 && ls('hideWelcomePopup') !== 'true';
+    }
+
+    function pedirTemporadas() {
+        if (pidiendoTemporadas || typeof fetch !== 'function') return;
+        pidiendoTemporadas = true;
+        fetch(BASE_CMS + 'temporadas.json').then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then(function (j) {
+            temporadas = (j && j.temas) || {};
+            aplicarDecoracion();
+        }).catch(function (e) {
+            pidiendoTemporadas = false; // reintenta en el próximo repaso (1 min)
+            if (window.console) console.warn('[HPCMS] temporadas:', e);
+        });
+    }
+
+    function azar(min, max) { return min + Math.random() * (max - min); }
+    function srcPieza(tema, nombre) {
+        var s = tema.piezas[nombre];
+        return s ? 'data:image/svg+xml,' + encodeURIComponent(s).replace(/'/g, '%27') : '';
+    }
+    function imgPieza(tema, nombre) { return '<img src="' + srcPieza(tema, nombre) + '" alt="" draggable="false">'; }
+    function equipoModesto() {
+        var red = navigator.connection || {};
+        return !!red.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2);
+    }
+    // Año que se está por recibir: de julio en adelante es el siguiente
+    function digitosAnio() {
+        var f = new Date(ahora());
+        return String(f.getFullYear() + (f.getMonth() >= 6 ? 1 : 0)).split('').map(function (d) { return 'd' + d; });
+    }
+
+    // Piezas sueltas. Se reparten en columnas, con preferencia por los costados
+    // en pantallas anchas para no tapar los productos.
+    function htmlSueltas(tema, continua) {
+        var c = tema.caen;
+        var movil = esMovil();
+        var n = Math.round(c.n * (movil ? 0.6 : 1) * (equipoModesto() ? 0.5 : 1));
+        var s = '';
+        for (var i = 0; i < n; i++) {
+            var x = (i + Math.random() * 0.8) / n;                     // 0..1 sin amontonar
+            if (!movil) x = x < 0.5 ? Math.pow(x * 2, 1.9) / 2 : 1 - Math.pow((1 - x) * 2, 1.9) / 2;
+            var nombre = c.lista[i % c.lista.length];
+            var tam = azar(c.tam[0], c.tam[1]) * (movil ? 0.82 : 1);
+            var dur = azar(8, 12);
+            s += '<span class="hpcms-pz" style="left:' + (x * 96).toFixed(1) + '%;width:' + tam.toFixed(0) + 'px;' +
+                '--dur:' + dur.toFixed(1) + 's;--espera:' + azar(0, continua ? 9 : 3.6).toFixed(1) + 's;' +
+                '--vaiven:' + azar(14, 46).toFixed(0) + 'px;--giro:' + azar(10, 38).toFixed(0) + 'deg;--ritmo:' + azar(2.2, 3.8).toFixed(1) + 's">' +
+                imgPieza(tema, nombre) + '</span>';
+        }
+        return s;
+    }
+
+    // Protagonistas: el trineo, el tren, el sol… Uno o dos por tema.
+    function ponerEscena(capa, tema, e, continua) {
+        var escala = esMovil() ? 0.66 : 1;
+        var n = el('div', 'hpcms-esc hpcms-esc--' + e.mov +
+            (e.giro ? ' is-girando' : '') + (e.vaiven ? ' is-vaiven' : '') + (e.rebota ? ' is-rebotando' : '') + (e.aletea ? ' is-aleteando' : '') +
+            (e.abajo ? ' is-abajo' : ''), '<i>' + imgPieza(tema, e.pieza) + '</i>');
+        n.style.cssText = 'width:' + Math.round(e.ancho * escala) + 'px;--dur:' + e.dur + 's;--espera:' + e.espera + 's;--veces:' + (e.veces || 1) + ';' +
+            (e.x != null ? 'left:' + e.x + '%;' : '') + (e.y != null ? 'top:' + e.y + '%;' : '');
+        n.addEventListener('animationend', function (ev) {
+            if (ev.target !== n) return;
+            n.remove();
+            // Continua: vuelve a pasar cada tanto, no en bucle (cansa y gasta de más)
+            if (continua) decoTimers.push(setTimeout(function () {
+                if (capa.parentNode) ponerEscena(capa, tema, Object.assign({}, e, { espera: 0 }), true);
+            }, azar(24, 42) * 1000));
+        });
+        capa.appendChild(n);
+    }
+
+    // Adornos que cuelgan del encabezado
+    function htmlColgantes(tema) {
+        var c = tema.cuelgan;
+        if (c.tipo === 'tira') {
+            return '<div class="hpcms-tira" style="height:' + c.alto + 'px;background-image:url(&quot;' + srcPieza(tema, c.pieza) + '&quot;)"></div>';
+        }
+        var ancho = document.documentElement.clientWidth || 1200;
+        var conAnio = c.lista.indexOf('@anio') !== -1;
+        var lista = c.lista.filter(function (x) { return x !== '@anio'; });
+        var n = Math.max(5, Math.min(17, Math.round(ancho / 92)));
+        var largos = [12, 26, 8, 20, 32, 14, 24];
+        var s = '';
+        var hilo = function (nombre, izq, largo, clase, i) {
+            return '<span class="hpcms-hilo' + clase + '" style="left:' + izq + ';--largo:' + largo + 'px;--ritmo:' + (3.2 + (i % 4) * 0.45) + 's;--espera:' + (i * 0.05).toFixed(2) + 's">' + imgPieza(tema, nombre) + '</span>';
+        };
+        for (var i = 0, k = 0; i < n; i++) {
+            var x = (i + 0.5) / n;
+            if (conAnio && Math.abs(x - 0.5) * ancho < 108) continue;
+            s += hilo(lista[k++ % lista.length], (x * 100).toFixed(1) + '%', largos[i % largos.length], '', i);
+        }
+        if (conAnio) digitosAnio().forEach(function (d, j) {
+            s += hilo(d, 'calc(50% + ' + ((j - 1.5) * 38) + 'px)', [12, 20, 14, 22][j], ' hpcms-hilo--grande', j + 3);
+        });
+        return s;
+    }
+    function quitarColgantes() {
+        var g = document.getElementById('hpcms-guirnalda');
+        if (g) g.remove();
+        if (vigiaScroll) { vigiaScroll.obs.disconnect(); vigiaScroll.marca.remove(); vigiaScroll = null; }
+    }
+    // Al bajar por la página los adornos se recogen, para no quedar encima de los
+    // productos en el encabezado fijo. Con IntersectionObserver, no con «scroll».
+    function recogerAlBajar(nodo) {
+        if (!('IntersectionObserver' in window)) return;
+        var marca = el('div', 'hpcms-marca');
+        document.body.appendChild(marca);
+        var obs = new IntersectionObserver(function (es) { nodo.classList.toggle('is-recogida', !es[es.length - 1].isIntersecting); });
+        obs.observe(marca);
+        vigiaScroll = { obs: obs, marca: marca };
+    }
+    function ponerColgantes(tipo, tema, continua) {
+        var firma = (tema ? tipo : 'luces') + (continua ? '+' : '') + (esMovil() ? 'm' : 'e');
+        var actual = document.getElementById('hpcms-guirnalda');
+        if (actual && actual.getAttribute('data-firma') === firma) return;
+        quitarColgantes();
+        var g;
+        if (tema) {
+            g = el('div', 'hpcms-colgantes' + (continua ? ' is-continua' : ''), '<div class="hpcms-colgantes-in">' + htmlColgantes(tema) + '</div>');
+            if (tema.cuelgan.hilo) g.style.setProperty('--hilo', tema.cuelgan.hilo);
+        } else {
+            g = el('div', 'hpcms-guirnalda');
             var luces = '';
             for (var i = 0; i < 28; i++) luces += '<span style="--i:' + i + '"></span>';
-            guir.innerHTML = luces;
-            var header = document.querySelector('.site-header');
-            (header || document.body).appendChild(guir);
+            g.innerHTML = luces;
         }
+        g.id = 'hpcms-guirnalda';
+        g.setAttribute('aria-hidden', 'true');
+        g.setAttribute('data-firma', firma);
+        (document.querySelector('.site-header') || document.body).appendChild(g);
+        if (tema) recogerAlBajar(g);
+    }
 
-        if (!activa || !SIMBOLOS[tipo] || sinMovimiento()) { if (capa) capa.remove(); return; }
-        if (capa && capa.getAttribute('data-firma') === firma) return;
+    function quitarCapaDeco() {
+        decoTimers.forEach(clearTimeout);
+        decoTimers = [];
+        var capa = document.getElementById('hpcms-deco');
         if (capa) capa.remove();
-        capa = el('div', 'hpcms-deco hpcms-deco--' + tipo);
+    }
+
+    function aplicarDecoracion() {
+        var d = (cfg && cfg.apariencia && cfg.apariencia.decoracion) || {};
+        var tipo = d.tipo || 'ninguna';
+        var enFecha = decoForzada || vigente({ desde: d.desde, hasta: d.hasta });
+        var esTemporada = tipo !== 'ninguna' && !SIMBOLOS[tipo];
+        var continua = d.intensidad === 'continua';
+
+        if (!enFecha || (tipo === 'ninguna' && !d.guirnalda)) { quitarCapaDeco(); quitarColgantes(); decoHecha = ''; return; }
+        if (esTemporada && !temporadas) { quitarCapaDeco(); quitarColgantes(); decoHecha = ''; pedirTemporadas(); return; }
+        var tema = esTemporada && Object.prototype.hasOwnProperty.call(temporadas, tipo) ? temporadas[tipo] : null;
+
+        if (d.guirnalda && (tema || !esTemporada)) ponerColgantes(tipo, tema, continua); else quitarColgantes();
+
+        if (sinMovimiento() || (!tema && !SIMBOLOS[tipo])) { quitarCapaDeco(); decoHecha = ''; return; }
+        var firma = tipo + (continua ? '+' : '');
+        if (firma === decoHecha) return;
+        clearTimeout(decoEspera);
+        if (bienvenidaTapa()) { decoEspera = setTimeout(aplicarDecoracion, 600); return; }
+        quitarCapaDeco();
+        decoHecha = firma;
+
+        var capa = el('div', 'hpcms-deco' + (tema ? ' hpcms-deco--tema hpcms-deco--' + tema.caen.mov : ' hpcms-deco--' + tipo) + (continua ? ' is-continua' : ''));
         capa.id = 'hpcms-deco';
         capa.setAttribute('aria-hidden', 'true');
-        capa.setAttribute('data-firma', firma);
-        var continua = d.intensidad === 'continua';
-        var cantidad = esMovil() ? 14 : 24;
-        var simbolos = SIMBOLOS[tipo];
-        var s = '';
-        for (var j = 0; j < cantidad; j++) {
-            var dur = 7 + Math.random() * 7;
-            var delay = Math.random() * (continua ? 10 : 4);
-            var color = tipo === 'confeti' ? COLORES_CONFETI[j % COLORES_CONFETI.length] : '';
-            s += '<span style="left:' + (Math.random() * 100).toFixed(2) + '%;animation-duration:' + dur.toFixed(2) + 's;animation-delay:' + delay.toFixed(2) +
-                's;font-size:' + (10 + Math.random() * 14).toFixed(0) + 'px;' + (color ? 'color:' + color + ';' : '') +
-                (continua ? '' : 'animation-iteration-count:1;') + '--deriva:' + ((Math.random() - 0.5) * 120).toFixed(0) + 'px">' +
-                simbolos[j % simbolos.length] + '</span>';
+        if (tema) {
+            capa.innerHTML = htmlSueltas(tema, continua);
+            tema.escena.forEach(function (e) { ponerEscena(capa, tema, e, continua); });
+        } else {
+            var cantidad = esMovil() ? 14 : 24;
+            var simbolos = SIMBOLOS[tipo];
+            var s = '';
+            for (var j = 0; j < cantidad; j++) {
+                var dur = 7 + Math.random() * 7;
+                var delay = Math.random() * (continua ? 10 : 4);
+                var color = tipo === 'confeti' ? COLORES_CONFETI[j % COLORES_CONFETI.length] : '';
+                s += '<span style="left:' + (Math.random() * 100).toFixed(2) + '%;animation-duration:' + dur.toFixed(2) + 's;animation-delay:' + delay.toFixed(2) +
+                    's;font-size:' + (10 + Math.random() * 14).toFixed(0) + 'px;' + (color ? 'color:' + color + ';' : '') +
+                    (continua ? '' : 'animation-iteration-count:1;') + '--deriva:' + ((Math.random() - 0.5) * 120).toFixed(0) + 'px">' +
+                    simbolos[j % simbolos.length] + '</span>';
+            }
+            capa.innerHTML = s;
         }
-        capa.innerHTML = s;
         document.body.appendChild(capa);
-        if (!continua) setTimeout(function () { if (capa.parentNode) { capa.classList.add('is-saliendo'); setTimeout(function () { capa.remove(); }, 900); } }, 16000);
+        if (!continua) {
+            decoTimers.push(setTimeout(function () { capa.classList.add('is-saliendo'); }, DURACION_DECO));
+            decoTimers.push(setTimeout(function () { capa.remove(); }, DURACION_DECO + 900));
+        }
     }
 
     // 11 · Insignias en tarjetas de producto
@@ -1111,11 +1288,25 @@
                 var d = e.data || {};
                 if (d.tipo === 'hpcms:config') {
                     if (typeof d.ahora === 'number') offsetServidor = d.ahora - Date.now();
+                    // Si cambió la decoración, vuelven a mandar sus fechas
+                    if (JSON.stringify(leerRuta(cfg, 'apariencia.decoracion')) !== JSON.stringify(leerRuta(d.config, 'apariencia.decoracion'))) decoForzada = false;
                     establecer(d.config, false);
                     try { e.source.postMessage({ tipo: 'hpcms:aplicado' }, e.origin); } catch (err) { /* nada */ }
                 } else if (d.tipo === 'hpcms:probarPopup' && d.popup) {
                     var previo = dialogoAbierto; if (previo) cerrarDialogo(previo);
                     mostrarDialogo(Object.assign({}, d.popup, { id: 'hpcms-pop-prueba' }));
+                } else if (d.tipo === 'hpcms:probarDeco') {
+                    // «Ver ahora»: la repite desde cero, aunque todavía no sea la fecha
+                    decoForzada = true;
+                    decoHecha = '';
+                    quitarColgantes();
+                    var cerrarBienvenida = function () {
+                        var w = document.getElementById('welcomeOverlay');
+                        if (w) w.style.display = 'none';
+                    };
+                    cerrarBienvenida();
+                    if (Date.now() - inicioPagina < 1200) setTimeout(cerrarBienvenida, 1200);
+                    if (listo) aplicarDecoracion();
                 }
             });
             if (window.parent && window.parent !== window) {

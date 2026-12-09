@@ -318,6 +318,63 @@
     animation-delay: calc(var(--i) * -0.37s);
 }
 
+/* --- Temporadas: dibujos de cms/temporadas.json ---
+   Sólo se animan translate, rotate, scale, transform y opacity. Cada pieza usa
+   dos animaciones sobre el mismo elemento (translate para el recorrido,
+   transform para el vaivén), así no hace falta un envoltorio extra. */
+.hpcms-deco--tema { bottom: var(--tabbar-hueco, 0px); }
+@media (min-width: 901px) { .hpcms-deco--tema { bottom: 0; } }
+.hpcms-deco--tema img, .hpcms-colgantes img { display: block; width: 100%; height: auto; max-width: none; user-select: none; }
+
+.hpcms-deco .hpcms-pz {
+    top: -56px; opacity: .94;
+    animation: hpcms-recorrer var(--dur) linear var(--espera) 1 both,
+               hpcms-vaiven var(--ritmo) ease-in-out var(--espera) infinite alternate;
+}
+.hpcms-deco.is-continua .hpcms-pz { animation-iteration-count: infinite, infinite; }
+.hpcms-deco--subir .hpcms-pz { top: 100%; --recorrido: calc(-100vh - 130px); }
+/* Flotar: suben y se mecen de costado, como sobre el agua */
+.hpcms-deco--flotar .hpcms-pz { top: 100%; --recorrido: calc(-100vh - 130px); animation-timing-function: linear, cubic-bezier(.45, .05, .55, .95); }
+
+.hpcms-esc { position: absolute; animation: var(--dur) linear var(--espera) var(--veces, 1) both; }
+.hpcms-esc > i { display: block; }
+.hpcms-esc--cruzar { left: 0; animation-name: hpcms-cruzar; }
+.hpcms-esc--cruzar > i { animation: hpcms-planear 2.6s ease-in-out infinite alternate; }
+.hpcms-esc--cruzar.is-abajo { bottom: 2px; }
+.hpcms-esc--cruzar.is-abajo > i { animation: hpcms-traqueteo .42s ease-in-out infinite alternate; }
+.hpcms-esc--cruzar.is-rebotando > i { animation: hpcms-rebotar .62s cubic-bezier(.2, .6, .4, 1) infinite alternate; }
+.hpcms-esc--cruzar.is-rebotando img { animation: hpcms-girar 2.4s linear infinite; }
+.hpcms-esc--cruzar.is-aleteando > i { animation: hpcms-revolotear 1.9s ease-in-out infinite alternate; }
+.hpcms-esc--cruzar.is-aleteando img { animation: hpcms-aletear .24s ease-in-out infinite alternate; }
+.hpcms-esc--esquina { right: -46px; top: 96px; animation-name: hpcms-esquina; animation-timing-function: var(--hpcms-resorte); }
+.hpcms-esc--esquina.is-girando img { animation: hpcms-girar 46s linear infinite; }
+.hpcms-esc--esquina.is-vaiven { right: 3%; }
+.hpcms-esc--esquina.is-vaiven > i { transform-origin: 50% 100%; animation: hpcms-planear 2.8s ease-in-out infinite alternate; }
+.hpcms-esc--asomar { bottom: 0; animation-name: hpcms-asomar; animation-timing-function: var(--hpcms-resorte); }
+.hpcms-esc--asomar > i { transform-origin: 50% 100%; animation: hpcms-cabecear 1.5s ease-in-out infinite alternate; }
+.hpcms-esc--descolgar { top: 0; animation-name: hpcms-descolgar; animation-timing-function: ease-in-out; }
+.hpcms-esc--descolgar > i { transform-origin: 50% 0; animation: hpcms-cabecear 1.9s ease-in-out infinite alternate; }
+.hpcms-esc--estallar { margin: -90px 0 0 -90px; animation-name: hpcms-estallar; animation-timing-function: cubic-bezier(.1, .7, .2, 1); }
+
+/* Adornos que cuelgan del encabezado. El recorte (overflow) hace que, al
+   recogerse, se escondan detrás de él. */
+.hpcms-colgantes { position: absolute; left: 0; right: 0; top: 100%; height: 88px; z-index: 2; overflow: hidden; pointer-events: none; }
+.hpcms-colgantes-in { position: absolute; inset: 0; transition: transform .6s var(--hpcms-resorte); animation: hpcms-caer-adorno .9s var(--hpcms-resorte) both; }
+.hpcms-colgantes.is-recogida .hpcms-colgantes-in { transform: translateY(-101%); }
+.hpcms-tira { background-repeat: repeat-x; background-position: 50% 0; background-size: auto 100%; }
+.hpcms-hilo {
+    position: absolute; top: 0; width: 30px; margin-left: -15px; padding-top: var(--largo);
+    transform-origin: 50% 0;
+    background: linear-gradient(var(--hilo, #c79a3a), var(--hilo, #c79a3a)) 50% 0 / 1.5px calc(var(--largo) + 3px) no-repeat;
+    animation: hpcms-pendulo var(--ritmo) ease-in-out var(--espera) 4;
+}
+.hpcms-colgantes.is-continua .hpcms-hilo { animation-iteration-count: infinite; }
+.hpcms-hilo--grande { width: 42px; margin-left: -21px; }
+.hpcms-marca { position: absolute; top: 0; left: 0; width: 1px; height: 170px; pointer-events: none; visibility: hidden; }
+@media (max-width: 768px) {
+    .hpcms-colgantes { transform: scale(.82); transform-origin: 50% 0; left: -11%; right: -11%; }
+}
+
 /* --------------------------------------------------- cinta de preview */
 .hpcms-cinta-preview {
     position: fixed; left: 50%; bottom: calc(var(--tabbar-hueco, 0px) + 14px); transform: translateX(-50%);
@@ -339,6 +396,25 @@
     0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
     100% { transform: translate3d(var(--deriva, 0px), 110vh, 0) rotate(300deg); }
 }
+@keyframes hpcms-recorrer { to { translate: 0 var(--recorrido, calc(100vh + 130px)); } }
+@keyframes hpcms-vaiven {
+    from { transform: translateX(calc(var(--vaiven) * -1)) rotate(calc(var(--giro) * -1)); }
+    to   { transform: translateX(var(--vaiven)) rotate(var(--giro)); }
+}
+@keyframes hpcms-cruzar { from { translate: -100% 0; } to { translate: 100vw 0; } }
+@keyframes hpcms-planear { from { transform: translateY(-9px) rotate(-2.5deg); } to { transform: translateY(9px) rotate(2.5deg); } }
+@keyframes hpcms-traqueteo { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+@keyframes hpcms-rebotar { from { transform: translateY(0); } to { transform: translateY(-84px); } }
+@keyframes hpcms-revolotear { from { transform: translateY(-30px) rotate(52deg); } to { transform: translateY(30px) rotate(74deg); } }
+@keyframes hpcms-aletear { from { transform: scaleX(1); } to { transform: scaleX(.42); } }
+@keyframes hpcms-girar { to { transform: rotate(360deg); } }
+@keyframes hpcms-cabecear { from { transform: rotate(-3.5deg); } to { transform: rotate(3.5deg); } }
+@keyframes hpcms-esquina { 0%, 100% { translate: 130% -60%; opacity: 0; } 9%, 90% { translate: 0 0; opacity: 1; } }
+@keyframes hpcms-asomar { 0%, 100% { translate: 0 104%; } 13%, 84% { translate: 0 5%; } }
+@keyframes hpcms-descolgar { 0%, 100% { translate: 0 -101%; } 30%, 68% { translate: 0 0; } 48% { translate: 0 -22%; } }
+@keyframes hpcms-estallar { 0% { transform: scale(.06); opacity: 0; } 8% { opacity: 1; } 45% { transform: scale(1); opacity: 1; } 72%, 100% { transform: scale(1.08) translateY(10px); opacity: 0; } }
+@keyframes hpcms-pendulo { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(7deg); } 75% { transform: rotate(-7deg); } }
+@keyframes hpcms-caer-adorno { from { transform: translateY(-101%); } }
 @keyframes hpcms-titilar { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -350,6 +426,7 @@
     .hpcms-carrusel .carousel-images { transition: none; }
     .hpcms-guirnalda span { animation: none; }
     .hpcms-deco { display: none; }
+    .hpcms-colgantes-in, .hpcms-hilo { animation: none; transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
     .hpcms-dlg--toast .hpcms-dlg-caja { background: var(--hpcms-sup); backdrop-filter: none; -webkit-backdrop-filter: none; }
