@@ -2114,13 +2114,13 @@ function limpiarCarrito() {
 }
 
 // Resumen del carrito en un solo lugar: unidades, total y descuento.
-// El descuento del 10% corre solo en envíos, con total > $100.000 y 5 o más
+// El descuento del 10% corre solo en envíos, con total > $200.000 y 5 o más
 // unidades. Lo consumen actualizarCarrito() (para pintar el panel),
 // calcularTotalCarrito() (validación del monto mínimo) y el registro del último
 // pedido, así la cifra que se guarda es la misma que vio el cliente en pantalla.
 function calcularResumenCarrito() {
     // Valores del Panel Catálogos HomePoint, con los actuales como respaldo
-    const UMBRAL_DESCUENTO = cmsValor('condiciones.descuento.umbral', 100000);
+    const UMBRAL_DESCUENTO = cmsValor('condiciones.descuento.umbral', 200000);
     const UMBRAL_UNIDADES = cmsValor('condiciones.descuento.unidades', 5);
     const PORCENTAJE_DESCUENTO = cmsValor('condiciones.descuento.porcentaje', 10) / 100;
     const DESCUENTO_HABILITADO = cmsValor('condiciones.descuento.habilitado', true);

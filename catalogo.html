@@ -5974,9 +5974,9 @@ function mostrarModalConfirmacion() {
     
     pedidoDetalle.innerHTML = detalleHTML;
 
-    // Aplicar descuento del 10%: solo en envíos, con total > $100.000 y 5 o más unidades
+    // Aplicar descuento del 10%: solo en envíos, con total > $200.000 y 5 o más unidades
     // Valores del Panel Catálogos HomePoint, con los actuales como respaldo
-    const UMBRAL_DESCUENTO = cmsValor('condiciones.descuento.umbral', 100000);
+    const UMBRAL_DESCUENTO = cmsValor('condiciones.descuento.umbral', 200000);
     const UMBRAL_UNIDADES = cmsValor('condiciones.descuento.unidades', 5);
     const PORCENTAJE_DESCUENTO = cmsValor('condiciones.descuento.porcentaje', 10) / 100;
     const aplicaDescuento = cmsValor('condiciones.descuento.habilitado', true) && entregaConDescuento() && total > UMBRAL_DESCUENTO && totalUnidades >= UMBRAL_UNIDADES;

@@ -2278,10 +2278,10 @@
       const recargo = parseFloat(recargoInput.value) || 0;
       const envio = parseFloat(envioInput.value) || 0;
 
-      // Descuento automático del 10%: subtotal > $100.000 y 5 o más unidades en total.
+      // Descuento automático del 10%: subtotal > $200.000 y 5 o más unidades en total.
       // Solo se aplica si Firebase NO tiene valores de descuento registrados
       // previamente y el pedido no viene del catálogo del interior (cat === 'int').
-      const UMBRAL_DESCUENTO = 100000;
+      const UMBRAL_DESCUENTO = 200000;
       const UMBRAL_UNIDADES = 5;
       if (descuentoAutomaticoHabilitado()) {
         const cumpleDescuento = subtotal > UMBRAL_DESCUENTO && totalUnidades >= UMBRAL_UNIDADES;
@@ -2547,11 +2547,11 @@
     porcentajeRecargo = porcentajeRecargo || 0;
     envio = envio || 0;
 
-    // Descuento automático del 10%: subtotal > $100.000 y 5 o más unidades en total.
+    // Descuento automático del 10%: subtotal > $200.000 y 5 o más unidades en total.
     // Solo se aplica si Firebase NO tiene valores de descuento registrados
     // previamente y el pedido no viene del catálogo del interior (cat === 'int');
     // si los tiene, se muestran tal cual están en la base de datos.
-    const UMBRAL_DESCUENTO = 100000;
+    const UMBRAL_DESCUENTO = 200000;
     const UMBRAL_UNIDADES = 5;
     if (descuentoAutomaticoHabilitado()) {
       const cumpleDescuento = total > UMBRAL_DESCUENTO && totalUnidades >= UMBRAL_UNIDADES;

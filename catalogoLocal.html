@@ -5350,8 +5350,8 @@ function mostrarModalConfirmacion() {
     
     pedidoDetalle.innerHTML = detalleHTML;
 
-    // Aplicar descuento del 10%: solo en envíos, con total > $100.000 y 5 o más unidades
-    const UMBRAL_DESCUENTO = 100000;
+    // Aplicar descuento del 10%: solo en envíos, con total > $200.000 y 5 o más unidades
+    const UMBRAL_DESCUENTO = 200000;
     const UMBRAL_UNIDADES = 5;
     const PORCENTAJE_DESCUENTO = 0.10;
     const aplicaDescuento = entregaConDescuento() && total > UMBRAL_DESCUENTO && totalUnidades >= UMBRAL_UNIDADES;
