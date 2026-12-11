@@ -30,7 +30,7 @@
         medidas: 15     // P
     };
 
-    var CACHE_VERSION = '2.2';          // igual que catalogoRAW.js
+    var CACHE_VERSION = '2.3';          // igual que catalogoRAW.js
     var IMG_RESPALDO = 'no-disponible.png';
     var ESPERA_CMS_MS = 4000;           // tope para esperar las reglas del panel
     var ESPERA_IMG_MS = 20000;          // tope por foto antes de usar el respaldo

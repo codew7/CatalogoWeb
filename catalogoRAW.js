@@ -6,7 +6,7 @@ const WHATSAPP_URL = "https://api.whatsapp.com/send/?phone=5491121891006";
 const MARQUEE_TEXT = "💲&nbsp; Los valores publicados se encuentran ligados a la cotización del dólar del día &nbsp; 🛒🛍️ &nbsp; Visita nuestro Showroom y comprá sin requisitos minimos de compra &nbsp; 🚚 &nbsp; ENVÍOS A TODO EL PAÍS";
 const VALOR_CONSUMIDOR = "6";
 const VALOR_MAYORISTA = "13";
-const CACHE_VERSION = "2.2"; // Incrementa este número cuando actualices imágenes
+const CACHE_VERSION = "2.3"; // Incrementa este número cuando actualices imágenes
 const PEDIDOS_VERSION = "20260316"; // Versión para forzar actualización de pedidos.html en navegadores
 
 // Panel Catálogos HomePoint (cms/catalogo-cms.js): valor remoto con el actual como
