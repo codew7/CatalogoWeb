@@ -3049,6 +3049,11 @@
 
     .faq-answer strong { color: var(--tinta-900); }
 
+    /* Condiciones que no se pueden pasar por alto, en verde manzana. En claro va
+       un tono más profundo para que se lea sobre blanco; en oscuro, el vivo. */
+    .faq-answer .faq-destacado { color: #478200; }
+    [data-theme="dark"] .faq-answer .faq-destacado { color: #9bd11f; }
+
     .faq-map-container {
         margin-top: 14px;
         position: relative;
@@ -4401,13 +4406,16 @@
                         <i class="fas fa-arrow-left" aria-hidden="true"></i>
                     </button>
                     <div class="welcome-header-textos">
-                        <h2 id="welcomePaso2Titulo" data-cms="faqTitulo">Antes de empezar</h2>
+                        <h2 id="welcomePaso2Titulo" data-cms="faqTitulo">Antes de empezar (leer)</h2>
                         <p data-cms="bienvenidaSubtitulo">Preguntas frecuentes</p>
                     </div>
                 </div>
 
                 <div class="welcome-body">
 
+                    <!-- data-cms-faq-posicion fija el lugar de una pregunta ("4" = cuarta
+                         visible, "ultima" = al final) aunque desde el panel se sumen u
+                         oculten otras. Lo aplica aplicarFAQ() en cms/catalogo-cms.js. -->
                     <div class="faq-section">
 
                         <div class="faq-item" data-cms-faq="minimo">
@@ -4427,20 +4435,8 @@
                             </div>
                             <div class="faq-answer">
                                 Enviamos a todo el país por medio de encomiendas a través de <strong>Expreso Viacargo, Expreso Flecha Carga y Correo Argentino</strong>.
-                                <br><strong>El costo del envío corre por cuenta del comprador.</strong>
+                                <br><strong class="faq-destacado">El costo del envío corre por cuenta del comprador.</strong>
                                 <br>El costo de las encomiendas es determinado por las empresas de transporte, y varía según el peso y tamaño que tenga finalmente el pedido.
-                            </div>
-                        </div>
-
-                        <div class="faq-item" data-cms-faq="video" data-cms-faq-editable="no">
-                            <div class="faq-question faq-question-video" role="button" tabindex="0"
-                                 onclick="abrirVideoTutorial(event)"
-                                 onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); abrirVideoTutorial(event); }">
-                                <span class="faq-question-texto">
-                                    <span>¿Cómo hago mi primera compra con envío?</span>
-                                    <span class="faq-question-nota"><i class="fas fa-circle-play"></i> Mirá el paso a paso en video</span>
-                                </span>
-                                <div class="faq-icon faq-icon-play"><i class="fas fa-play"></i></div>
                             </div>
                         </div>
 
@@ -4452,6 +4448,18 @@
                             <div class="faq-answer">
                                 Por el momento y para poder ofrecer el mejor precio posible, podes abonar mediante <strong>Transferencia Bancaria</strong> o de <strong>MercadoPago</strong>.
                                 <br>No contamos con opciones de financiación.
+                            </div>
+                        </div>
+
+                        <div class="faq-item" data-cms-faq="garantia" data-cms-faq-posicion="4">
+                            <div class="faq-question" onclick="toggleFAQ(this)">
+                                <span>¿Los articulos cuentan con garantia?</span>
+                                <div class="faq-icon"><i class="fas fa-chevron-down"></i></div>
+                            </div>
+                            <div class="faq-answer">
+                                Sí, los productos cuentan con cambio o reparación por defectos de fabricación a corto plazo, sujeto a evaluación técnica previa.
+                                <br>Los tiempos de respuesta pueden variar según el producto en cuestión.
+                                <br><strong class="faq-destacado">La garantía no cubre costos de envío o despacho.</strong>
                             </div>
                         </div>
 
@@ -4481,15 +4489,15 @@
                             </div>
                         </div>
 
-                        <div class="faq-item" data-cms-faq="garantia">
-                            <div class="faq-question" onclick="toggleFAQ(this)">
-                                <span>¿Los articulos cuentan con garantia?</span>
-                                <div class="faq-icon"><i class="fas fa-chevron-down"></i></div>
-                            </div>
-                            <div class="faq-answer">
-                                Sí, los productos cuentan con cambio o reparación por defectos de fabricación a corto plazo, sujeto a evaluación técnica previa.
-                                <br>Los tiempos de respuesta pueden variar según el producto en cuestión.
-                                <br><strong>La garantía no cubre costos de envío o despacho.</strong>
+                        <div class="faq-item" data-cms-faq="video" data-cms-faq-posicion="ultima" data-cms-faq-editable="no">
+                            <div class="faq-question faq-question-video" role="button" tabindex="0"
+                                 onclick="abrirVideoTutorial(event)"
+                                 onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); abrirVideoTutorial(event); }">
+                                <span class="faq-question-texto">
+                                    <span>¿Cómo hago mi primera compra con envío?</span>
+                                    <span class="faq-question-nota"><i class="fas fa-circle-play"></i> Mirá el paso a paso en video</span>
+                                </span>
+                                <div class="faq-icon faq-icon-play"><i class="fas fa-play"></i></div>
                             </div>
                         </div>
 
@@ -5800,9 +5808,9 @@ function closeWelcomePopup() {
     const overlay = document.getElementById('welcomeOverlay');
     const checkbox = document.getElementById('noShowCheckbox');
     
-    // Si el checkbox está marcado, guardar en localStorage
+    // Si el checkbox está marcado, guardar en localStorage (ver welcomeSilenciado)
     if (checkbox && checkbox.checked) {
-        localStorage.setItem('hideWelcomePopup', 'true');
+        localStorage.setItem(CLAVE_WELCOME, String(Date.now()));
     }
     
     // Cerrar el popup con animación. El id del temporizador se guarda porque
@@ -5963,7 +5971,7 @@ document.addEventListener('keydown', function(e) {
 
     // El video tapa el listado de preguntas, que sigue abierto detrás: sin
     // frenar el resto de los handlers de Escape (registrados después sobre el
-    // mismo document), el mismo golpe de tecla cerraría también el popup.
+    // mismo document), el mismo golpe de tecla cerraría también otros paneles.
     e.stopImmediatePropagation();
 
     abiertos.forEach(function (modal) {
@@ -5985,11 +5993,22 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 
+// "No volver a mostrar" vale 30 días: pasado ese plazo el popup vuelve a salir en
+// cada visita, como recordatorio, hasta que se marque la opción otra vez.
+// Se guarda la fecha en que se marcó, en una clave propia de este catálogo: la
+// vieja 'hideWelcomePopup' era común a todos y ocultaba el cartel de los demás.
+const CLAVE_WELCOME = 'welcomeOcultoDesde:interior';
+const DIAS_SIN_WELCOME = 30;
+
+function welcomeSilenciado() {
+    const transcurrido = Date.now() - parseInt(localStorage.getItem(CLAVE_WELCOME), 10);
+    // Sin marca da NaN y las dos comparaciones son falsas: el popup se muestra.
+    return transcurrido >= 0 && transcurrido < DIAS_SIN_WELCOME * 24 * 60 * 60 * 1000;
+}
+
 // Mostrar el popup al cargar la página (si no está marcado para no mostrar)
 window.addEventListener('load', function() {
-    const hidePopup = localStorage.getItem('hideWelcomePopup');
-    
-    if (hidePopup !== 'true') {
+    if (!welcomeSilenciado()) {
         // Esperar un breve momento antes de mostrar el popup. Se abre por
         // openWelcomePopup() y no tocando el display a mano para que el paso y
         // el aria-labelledby queden en el estado que corresponde.
@@ -5997,35 +6016,8 @@ window.addEventListener('load', function() {
     }
 });
 
-// Cerrar popup al hacer clic fuera del contenido
-document.addEventListener('DOMContentLoaded', function() {
-    const overlay = document.getElementById('welcomeOverlay');
-
-    if (overlay) {
-        overlay.addEventListener('click', function(e) {
-            // Si el click fue en el overlay (fondo) y no en el popup
-            if (e.target === overlay) {
-                closeWelcomePopup();
-            }
-        });
-    }
-    
-    // Los clicks de adentro del popup no cierran nada: el listener de arriba
-    // compara e.target contra el overlay, así que un click en el contenido
-    // simplemente no entra en el if. Antes acá había un stopPropagation() que
-    // hacía lo mismo, pero de paso cortaba el burbujeo hasta document y dejaba
-    // muertos los handlers delegados de los botones del popup.
-});
-
-// Cerrar popup al presionar Escape
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        const overlay = document.getElementById('welcomeOverlay');
-        if (overlay && overlay.style.display === 'flex') {
-            closeWelcomePopup();
-        }
-    }
-});
+// El popup de bienvenida se cierra únicamente con su botón: a propósito no hay
+// cierre por clic en el fondo ni con Escape, para que nadie lo saltee por error.
 </script>
 
 <script>

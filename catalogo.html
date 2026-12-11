@@ -6300,9 +6300,9 @@ function closeWelcomePopup() {
     const overlay = document.getElementById('welcomeOverlay');
     const checkbox = document.getElementById('noShowCheckbox');
     
-    // Si el checkbox está marcado, guardar en localStorage
+    // Si el checkbox está marcado, guardar en localStorage (ver welcomeSilenciado)
     if (checkbox && checkbox.checked) {
-        localStorage.setItem('hideWelcomePopup', 'true');
+        localStorage.setItem(CLAVE_WELCOME, String(Date.now()));
     }
     
     // Cerrar el popup con animación
@@ -6402,7 +6402,7 @@ document.addEventListener('keydown', function(e) {
 
     // El video tapa el listado de preguntas, que sigue abierto detrás: sin
     // frenar el resto de los handlers de Escape (registrados después sobre el
-    // mismo document), el mismo golpe de tecla cerraría también el popup.
+    // mismo document), el mismo golpe de tecla cerraría también otros paneles.
     e.stopImmediatePropagation();
 
     abiertos.forEach(function (modal) {
@@ -6424,11 +6424,22 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 
+// "No volver a mostrar" vale 30 días: pasado ese plazo el popup vuelve a salir en
+// cada visita, como recordatorio, hasta que se marque la opción otra vez.
+// Se guarda la fecha en que se marcó, en una clave propia de este catálogo: la
+// vieja 'hideWelcomePopup' era común a todos y ocultaba el cartel de los demás.
+const CLAVE_WELCOME = 'welcomeOcultoDesde:general';
+const DIAS_SIN_WELCOME = 30;
+
+function welcomeSilenciado() {
+    const transcurrido = Date.now() - parseInt(localStorage.getItem(CLAVE_WELCOME), 10);
+    // Sin marca da NaN y las dos comparaciones son falsas: el popup se muestra.
+    return transcurrido >= 0 && transcurrido < DIAS_SIN_WELCOME * 24 * 60 * 60 * 1000;
+}
+
 // Mostrar el popup al cargar la página (si no está marcado para no mostrar)
 window.addEventListener('load', function() {
-    const hidePopup = localStorage.getItem('hideWelcomePopup');
-    
-    if (hidePopup !== 'true') {
+    if (!welcomeSilenciado()) {
         // Esperar un breve momento antes de mostrar el popup
         setTimeout(() => {
             const overlay = document.getElementById('welcomeOverlay');
@@ -6439,37 +6450,8 @@ window.addEventListener('load', function() {
     }
 });
 
-// Cerrar popup al hacer clic fuera del contenido
-document.addEventListener('DOMContentLoaded', function() {
-    const overlay = document.getElementById('welcomeOverlay');
-    const popup = document.querySelector('.welcome-popup');
-    
-    if (overlay) {
-        overlay.addEventListener('click', function(e) {
-            // Si el click fue en el overlay (fondo) y no en el popup
-            if (e.target === overlay) {
-                closeWelcomePopup();
-            }
-        });
-    }
-    
-    // Prevenir que clicks dentro del popup cierren el overlay
-    if (popup) {
-        popup.addEventListener('click', function(e) {
-            e.stopPropagation();
-        });
-    }
-});
-
-// Cerrar popup al presionar Escape
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        const overlay = document.getElementById('welcomeOverlay');
-        if (overlay && overlay.style.display === 'flex') {
-            closeWelcomePopup();
-        }
-    }
-});
+// El popup de bienvenida se cierra únicamente con su botón: a propósito no hay
+// cierre por clic en el fondo ni con Escape, para que nadie lo saltee por error.
 </script>
 
 <script>

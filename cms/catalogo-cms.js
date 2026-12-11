@@ -597,6 +597,19 @@
             if (q.posicion === 'inicio') seccion.insertBefore(item, seccion.firstChild);
             else seccion.appendChild(item);
         });
+
+        // Preguntas con lugar fijo (data-cms-faq-posicion="4" | "ultima"): se
+        // reubican al final, cuando ya están las sumadas y las ocultas. Las
+        // numéricas cuentan solo las visibles y van antes que la "ultima".
+        seccion.querySelectorAll('[data-cms-faq-posicion]:not([data-cms-faq-posicion="ultima"])').forEach(function (item) {
+            var otras = Array.prototype.filter.call(seccion.children, function (n) {
+                return n !== item && n.style.display !== 'none';
+            });
+            var lugar = parseInt(item.getAttribute('data-cms-faq-posicion'), 10);
+            if (lugar > 0) seccion.insertBefore(item, otras[lugar - 1] || null);
+        });
+        var ultima = seccion.querySelector('[data-cms-faq-posicion="ultima"]');
+        if (ultima) seccion.appendChild(ultima);
     }
 
     // 8 · Estado del sitio: abierto · aviso (informativo) · pausado (bloquea pedidos)
@@ -937,7 +950,9 @@
         var w = document.getElementById('welcomeOverlay');
         if (!w || decoForzada) return false;
         if (w.style.display === 'flex') return true;
-        return Date.now() - inicioPagina < 1200 && ls('hideWelcomePopup') !== 'true';
+        if (Date.now() - inicioPagina >= 1200) return false;
+        // welcomeSilenciado() es de la página: conoce el plazo de 30 días
+        return !(typeof window.welcomeSilenciado === 'function' ? window.welcomeSilenciado() : ls('hideWelcomePopup') === 'true');
     }
 
     function pedirTemporadas() {
