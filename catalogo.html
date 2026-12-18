@@ -54,7 +54,7 @@
          Ningún script inline de esta página toca db / firebase / emailjs a
          nivel superior, sólo dentro de handlers o de DOMContentLoaded, que
          corre después de los defer. -->
-    <script src="config.js"></script>
+    <script src="config.js?v=20261218132631"></script>
     <!-- Arranque temprano de la lista de productos · el pedido a Google Sheets
          sale acá, en paralelo con la descarga de Firebase, EmailJS y Font
          Awesome, en vez de esperar a que catalogo.js termine de bajar y correr.
@@ -78,13 +78,13 @@
     </script>
     <!-- Panel Catálogos HomePoint (homepoint/panel-catalogos-homepoint): configuración remota de la interfaz.
          Va antes de catalogo.js; si falla, la página sigue igual. -->
-    <link rel="stylesheet" href="cms/catalogo-cms.css">
-    <script src="cms/catalogo-cms.js" defer></script>
-    <script src="catalogo.js" defer></script>
-    <link rel="stylesheet" href="ubicaciones-ar.css">
-    <link rel="stylesheet" href="envios-ar.css">
-    <script src="ubicaciones-ar.js" defer></script>
-    <script src="envios-ar.js" defer></script>
+    <link rel="stylesheet" href="cms/catalogo-cms.css?v=20261218132631">
+    <script src="cms/catalogo-cms.js?v=20261218132631" defer></script>
+    <script src="catalogo.js?v=20261218132631" defer></script>
+    <link rel="stylesheet" href="ubicaciones-ar.css?v=20261218132631">
+    <link rel="stylesheet" href="envios-ar.css?v=20261218132631">
+    <script src="ubicaciones-ar.js?v=20261218132631" defer></script>
+    <script src="envios-ar.js?v=20261218132631" defer></script>
     
     <style>
     /* ==========================================================================

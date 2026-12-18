@@ -1,6 +1,8 @@
-// Regenera catalogo.js (ofuscado) a partir de catalogoRAW.js (fuente legible).
+// Regenera el catálogo ofuscado a partir de su fuente legible (*RAW.js).
+// Los cambios se hacen siempre en el RAW; el otro archivo no se edita a mano.
 //
-//   node scripts/ofuscar.mjs
+//   node scripts/ofuscar.mjs            # catalogoRAW.js → catalogo.js
+//   node scripts/ofuscar.mjs interior   # catalogoInteriorRAW.js → catalogoInterior.js
 //
 // Opciones conservadoras, iguales al estilo del catalogo.js anterior: compacta,
 // renombra sólo identificadores locales (los globales como enviarPedido,
@@ -15,8 +17,15 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const entrada = path.join(raiz, 'catalogoRAW.js');
-const salida = path.join(raiz, 'catalogo.js');
+const CATALOGOS = { catalogo: 'catalogo', interior: 'catalogoInterior' };
+const cual = process.argv[2] || 'catalogo';
+if (!Object.hasOwn(CATALOGOS, cual)) {
+    console.error(`ERROR: "${cual}" no es válido. Opciones: ${Object.keys(CATALOGOS).join(', ')}.`);
+    process.exit(1);
+}
+const nombre = CATALOGOS[cual];
+const entrada = path.join(raiz, `${nombre}RAW.js`);
+const salida = path.join(raiz, `${nombre}.js`);
 
 const opciones = [
     '--compact', 'true',
@@ -34,6 +43,7 @@ const opciones = [
     '--transform-object-keys', 'false',
     '--unicode-escape-sequence', 'false',
     '--target', 'browser',
+    '--seed', '1', // mismo RAW => mismo resultado: sin cambios falsos en git
 ];
 
 execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx',
@@ -41,4 +51,4 @@ execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx',
     { stdio: 'inherit', shell: process.platform === 'win32' });
 
 const kb = (f) => (fs.statSync(f).size / 1024).toFixed(1) + ' KB';
-console.log(`catalogo.js regenerado · ${kb(entrada)} → ${kb(salida)}`);
+console.log(`${nombre}.js regenerado · ${kb(entrada)} → ${kb(salida)}`);

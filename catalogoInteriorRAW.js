@@ -45,12 +45,17 @@ function getCacheBustedURL(url) {
     return `${url}${separator}v=${CACHE_VERSION}`;
 }
 
-// Función helper para leer el stock de un artículo (columna K, item[10])
+// ⚠ PROVISORIO (18/12/2026): el stock se toma de la columna R (índice 17) de la
+// hoja "Lista". La columna habitual es la K (índice 10).
+// Para volver atrás: cambiar COLUMNA_STOCK a 10 y borrar esta nota.
+const COLUMNA_STOCK = 17;
+
+// Función helper para leer el stock de un artículo (columna COLUMNA_STOCK)
 // Devuelve 0 si no hay dato o no es un número válido.
 function getStockDe(item) {
     if (item && reglaArticulo(item)) return 0; // panel: oculto o «sin stock» en este catálogo
-    if (!item || item[10] === undefined || item[10] === null || String(item[10]).trim() === '') return 0;
-    const n = parseInt(String(item[10]).trim(), 10);
+    if (!item || item[COLUMNA_STOCK] === undefined || item[COLUMNA_STOCK] === null || String(item[COLUMNA_STOCK]).trim() === '') return 0;
+    const n = parseInt(String(item[COLUMNA_STOCK]).trim(), 10);
     return isNaN(n) ? 0 : n;
 }
 
@@ -719,7 +724,7 @@ function cargarGrid(data) {
         info.textContent = `Código: ${item[2]}`;
         card.appendChild(info);
 
-        // 4. Disponibilidad de stock (ahora desde columna K, item[10])
+        // 4. Disponibilidad de stock (ver COLUMNA_STOCK)
         const stockInfo = document.createElement('div');
         stockInfo.classList.add('stock-info');
         stockInfo.style.margin = '5px 0';
@@ -818,7 +823,7 @@ function cargarGrid(data) {
         btnCarrito.style.transition = 'all 0.3s ease';
         btnCarrito.classList.add('btn-agregar-carrito');
 
-        // Establecer máximo basado en stock disponible (desde columna K)
+        // Establecer máximo basado en stock disponible (ver COLUMNA_STOCK)
         if (!isNaN(stock) && stock > 0) {
             cantidadSelector.max = stock;
             cantidadSelector.title = `Máximo ${stock} unidades disponibles`;
@@ -870,7 +875,7 @@ function cargarGrid(data) {
 
         // Evento click del botón carrito
         btnCarrito.addEventListener('click', () => {
-            // Consultar stock desde columna K
+            // Consultar stock (ver COLUMNA_STOCK)
             const stockDisponibleClick = getStockDe(item);
             if (isNaN(stockDisponibleClick) || stockDisponibleClick <= 0) {
                 alert('Este producto no tiene stock disponible.');
@@ -888,7 +893,7 @@ function cargarGrid(data) {
 
         // Eventos de los botones de cantidad
         btnIncrementar.addEventListener('click', () => {
-            // Consultar stock desde columna K
+            // Consultar stock (ver COLUMNA_STOCK)
             const stockDisponibleClick = getStockDe(item);
             const cantidad = parseInt(cantidadSelector.value);
             if (!isNaN(stockDisponibleClick) && cantidad >= stockDisponibleClick) {
@@ -1600,7 +1605,7 @@ function mostrarModalPedidoConfirmado(pedidoId) {
 
     // Botón para ver el pedido - redirige directamente
     document.getElementById('verPedidoBtnConfirmado').onclick = function() {
-        window.location.href = `pedidos.html?id=${pedidoId}&v=${PEDIDOS_VERSION}`;
+        window.location.href = `pedidos.html?id=${pedidoId}&v=${PEDIDOS_VERSION}&o=int`;
     };
 
     // Cerrar por la X, por "Seguir comprando" o por el velo termina siempre en
@@ -2145,7 +2150,7 @@ function _enviarPedidoFinalConfirmado() {
         .then(() => {
             alert('¡Artículos agregados exitosamente al pedido!');
             setTimeout(() => {
-                window.location.replace(`pedidos.html?id=${pedidoEditId}&v=${PEDIDOS_VERSION}`);
+                window.location.replace(`pedidos.html?id=${pedidoEditId}&v=${PEDIDOS_VERSION}&o=int`);
             }, 300);
         })
         .catch(error => {
@@ -2268,7 +2273,7 @@ function _enviarPedidoFinalConfirmado() {
                 emailjs.send("service_lu9cpxk", "template_xqo1j5z", {
                     email: datosExtraCliente.email,
                     name: datosExtraCliente.nombre,
-                    linkPedido: `https://www.home-point.com.ar/pedidos.html?id=${pedidoId}&v=${PEDIDOS_VERSION}`
+                    linkPedido: `https://www.home-point.com.ar/pedidos.html?id=${pedidoId}&v=${PEDIDOS_VERSION}&o=int`
                 })
                 .then(function(response) {
                     console.log("Email enviado!", response.status, response.text);
@@ -2496,7 +2501,7 @@ buscarUltimoPedidoBtn.addEventListener('click', function() {
       if (ultimo && ultimo.id) {
         mostrarMensajeBusqueda('success', '¡Pedido encontrado! Redirigiendo...');
         setTimeout(() => {
-          window.open(`pedidos.html?id=${ultimo.id}&v=${PEDIDOS_VERSION}`, '_blank');
+          window.open(`pedidos.html?id=${ultimo.id}&v=${PEDIDOS_VERSION}&o=int`, '_blank');
           ultimoPedidoModal.style.display = 'none';
           ocultarMensajeBusqueda();
           ultimoPedidoEmailInput.value = '';

@@ -30,12 +30,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="ubicaciones-ar.css">
-  <link rel="stylesheet" href="envios-ar.css">
+  <link rel="stylesheet" href="ubicaciones-ar.css?v=20261218132631">
+  <link rel="stylesheet" href="envios-ar.css?v=20261218132631">
 
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
-  <script src="config.js"></script>
+  <script src="config.js?v=20261218132631"></script>
 
   <script>
     firebase.initializeApp(firebaseConfig);
@@ -1795,8 +1795,8 @@
 <!-- Componentes compartidos con el catálogo. Sin defer y justo antes del
      script principal: éste los usa al armar el pedido, y los defer correrían
      recién después de él. -->
-<script src="ubicaciones-ar.js"></script>
-<script src="envios-ar.js"></script>
+<script src="ubicaciones-ar.js?v=20261218132631"></script>
+<script src="envios-ar.js?v=20261218132631"></script>
 <script>
   const qs    = new URLSearchParams(location.search);
   const id    = qs.get('id');
