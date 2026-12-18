@@ -1,6 +1,3 @@
-// Initialize EmailJS
-emailjs.init("vcbQsbE2bgLwFAnDr");
-
 // Constants
 const WHATSAPP_URL = "https://api.whatsapp.com/send/?phone=5491121891006";
 const MARQUEE_TEXT = "💲&nbsp; Los valores publicados se encuentran ligados a la cotización del dólar del día &nbsp; 🛒🛍️ &nbsp; Visita nuestro Showroom y comprá sin requisitos minimos de compra &nbsp; 🚚 &nbsp; ENVÍOS A TODO EL PAÍS";
@@ -459,7 +456,7 @@ const loadingOverlay = document.getElementById('loadingOverlay');
 
 // Fetch data from Google Sheets
 // El pedido lo dispara catalogo.html en un inline del <head> (window.__productosPromise)
-// para que salga en paralelo con la descarga de Firebase/EmailJS/Font Awesome y no
+// para que salga en paralelo con la descarga de Firebase/Font Awesome y no
 // espere a que este archivo termine de bajar y ejecutar. Si ese inline falta o no
 // pudo correr, se hace el fetch acá igual: el resto de la cadena es idéntico.
 const _URL_PRODUCTOS = `https://sheets.googleapis.com/v4/spreadsheets/${GOOGLE_SHEETS_CONFIG.SPREADSHEET_ID}/values/${GOOGLE_SHEETS_CONFIG.RANGO}?key=${GOOGLE_SHEETS_CONFIG.API_KEY}`;
@@ -1836,8 +1833,35 @@ function eliminarItemCarrito(index) {
     }
 }
 
+// Pide el correo de confirmación al Apps Script de HomePoint. Sólo viaja el id:
+// el destinatario y el texto los resuelve el script leyendo el pedido. Si falla,
+// el pedido ya quedó registrado y el modal simplemente no menciona el correo.
+// Sin Content-Type propio: como text/plain el navegador no hace la consulta
+// previa de CORS, que Apps Script no sabe contestar. keepalive permite que el
+// pedido salga aunque el cliente pase enseguida a "Ver mi pedido".
+function enviarCorreoConfirmacion(pedidoId, email) {
+    const url = typeof CORREO_PEDIDO_URL === 'string' ? CORREO_PEDIDO_URL : '';
+    if (!url || !email) return;
+
+    fetch(url, {
+        method: 'POST',
+        body: JSON.stringify({ accion: 'confirmacion', pedidoId }),
+        keepalive: true
+    })
+        .then(respuesta => respuesta.json())
+        .then(resultado => {
+            if (!resultado.ok) throw new Error(resultado.error);
+            const aviso = document.getElementById('exitoCorreo');
+            if (!aviso) return; // el cliente ya cerró el modal
+            aviso.textContent = `Te enviamos un correo a ${email}.`;
+            aviso.hidden = false;
+        })
+        .catch(error => console.error('No se pudo enviar el correo de confirmación:', error));
+}
+
 // Modal final del checkout · confirma el pedido y le muestra al cliente dónde
-// consultarlo. Ya no se anuncia el email: la vía visible desde el catálogo es
+// consultarlo. El email se menciona sólo si el envío se confirma (ver
+// enviarCorreoConfirmacion); la vía principal desde el catálogo es
 // el botón "Pedidos" (barra inferior en móvil, navegación del header en
 // escritorio), así que el modal lo dibuja incrustado en la frase —la réplica se
 // reconoce antes que la palabra— y al cerrarse enciende el botón real con
@@ -1869,7 +1893,8 @@ function mostrarModalPedidoConfirmado(pedidoId) {
                     <svg viewBox="0 0 24 24"><path class="exito-tilde" d="M5 12.6 L10 17.6 L19 6.8"/></svg>
                 </div>
                 <h2 id="exitoTitulo">¡Pedido confirmado!</h2>
-                <p>Lo recibimos y ya está en preparación.</p>
+                <p>Lo recibimos y ya está en verificación. Pronto nos pondremos en contacto con vos.</p>
+                <p id="exitoCorreo" aria-live="polite" hidden></p>
             </div>
 
             <div class="exito-cuerpo">
@@ -2564,22 +2589,12 @@ function _enviarPedidoFinalConfirmado() {
                 total: resumenPedido.totalFinal
             });
 
-            // Enviar email automático
-            if (datosExtraCliente.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(datosExtraCliente.email)) {
-                emailjs.send("service_lu9cpxk", "template_xqo1j5z", {
-                    email: datosExtraCliente.email,
-                    name: datosExtraCliente.nombre,
-                    linkPedido: `https://www.home-point.com.ar/pedidos.html?id=${pedidoId}&v=${PEDIDOS_VERSION}`
-                })
-                .then(function(response) {
-                    console.log("Email enviado!", response.status, response.text);
-                }, function(error) {
-                    console.error("Error enviando email:", error);
-                });
-            }
-
             // Mostrar modal de confirmación
             mostrarModalPedidoConfirmado(pedidoId);
+
+            // Correo de confirmación. Va después del modal, que es donde se
+            // avisa que salió, y antes de vaciar los datos del cliente.
+            enviarCorreoConfirmacion(pedidoId, datosExtraCliente.email);
             
             // Limpiar carrito y datos del cliente
             limpiarCarrito(); // al quedar vacío también olvida el tipo de entrega

@@ -28,7 +28,7 @@ Otras columnas en el interior: A categoría, B imágenes, C código, D nombre, E
 GitHub Pages indica guardar los archivos 10 minutos. Para que los dispositivos no usen copias viejas:
 
 1. Si cambiaron imágenes: `scripts/Subir version imagenes.bat` (sube `CACHE_VERSION`). Va primero, porque modifica los `.js`.
-2. Siempre que cambie un `.js` o `.css`: `scripts/Subir version archivos.bat`. Regenera los dos ofuscados y pone `?v=fecha-hora` en los `.js` y `.css` propios de `catalogo.html`, `catalogoInterior.html` y `pedidos.html`.
+2. Siempre que cambie un `.js` o `.css`: `scripts/Subir version archivos.bat`. Regenera los dos ofuscados y pone `?v=fecha-hora` en los `.js` y `.css` propios de `catalogo.html`, `catalogoInterior.html`, `catalogoLocal.html` y `pedidos.html`.
 3. Commit y push.
 
 - Los `.bat` terminan con `pause`; sin interacción, usar `node scripts/subir-version-imagenes.mjs` y `node scripts/subir-version-archivos.mjs`.

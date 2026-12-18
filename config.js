@@ -14,3 +14,7 @@ const GOOGLE_SHEETS_CONFIG = {
     SPREADSHEET_ID: '1cD50d0-oSTogEe9tYo9ABUSP1ONCy3SAV92zsYYIG84',
     RANGO: 'Lista!A2:S'
 };
+
+// Apps Script que envía el correo de confirmación del pedido. Es el mismo de
+// pedidosv2: el código y la guía están en homepoint/pedidosv2/correoContacto.
+const CORREO_PEDIDO_URL = 'https://script.google.com/macros/s/AKfycbxI2uwPfN47GxbjSkBYOujSdSmYMWrlyOcwBGOf81NZ40vEAhSp_9vu4lDob63J37FadA/exec';

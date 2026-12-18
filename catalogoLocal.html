@@ -34,20 +34,17 @@
     
     <title>Catálogo Local</title>
             
-        <!-- EmailJS Script v4 -->
-        <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js" defer></script>
-
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" defer></script>
-    <!-- Firebase y EmailJS llevan defer: así no frenan el parseo del HTML.
+    <!-- Firebase lleva defer: así no frena el parseo del HTML.
          defer conserva el orden de aparición, por eso catalogo.js (que usa
-         firebase, emailjs y firebaseConfig) sigue corriendo después de ellos.
-         Ningún script inline de esta página toca db / firebase / emailjs a
+         firebase y firebaseConfig) sigue corriendo después de ellos.
+         Ningún script inline de esta página toca db / firebase a
          nivel superior, sólo dentro de handlers o de DOMContentLoaded, que
          corre después de los defer. -->
-    <script src="config.js"></script>
+    <script src="config.js?v=20261218133902"></script>
     <!-- Arranque temprano de la lista de productos · el pedido a Google Sheets
-         sale acá, en paralelo con la descarga de Firebase, EmailJS y Font
+         sale acá, en paralelo con la descarga de Firebase y Font
          Awesome, en vez de esperar a que catalogo.js termine de bajar y correr.
          catalogo.js consume window.__productosPromise si existe y, si no, hace
          su propio fetch (así sigue funcionando aunque este bloque falte).
@@ -67,7 +64,7 @@
             window.__productosPromise.catch(function () {});
         })();
     </script>
-    <script src="catalogo.js" defer></script>
+    <script src="catalogo.js?v=20261218133902" defer></script>
     
     <style>
     /* ==========================================================================

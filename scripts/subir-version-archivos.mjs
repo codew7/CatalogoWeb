@@ -13,7 +13,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PAGINAS = ['catalogo.html', 'catalogoInterior.html', 'pedidos.html'];
+const PAGINAS = ['catalogo.html', 'catalogoInterior.html', 'catalogoLocal.html', 'pedidos.html'];
 
 // <script src="x.js"> y <link href="x.css">, con o sin ?v= previo
 const patron = /(<(?:script|link)\b[^>]*?\s(?:src|href)=")(?!https?:|\/\/)([^"?#]+\.(?:js|css))(?:\?v=[^"]*)?(")/g;

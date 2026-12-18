@@ -35,9 +35,6 @@
     
     <title>Catálogo Mayorista</title>
             
-        <!-- EmailJS Script v4 -->
-        <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js" defer></script>
-
         <!-- Google Tag Manager -->
         <script> (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
         new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -48,15 +45,15 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js" defer></script>
-    <!-- Firebase y EmailJS llevan defer: así no frenan el parseo del HTML.
+    <!-- Firebase lleva defer: así no frena el parseo del HTML.
          defer conserva el orden de aparición, por eso catalogo.js (que usa
-         firebase, emailjs y firebaseConfig) sigue corriendo después de ellos.
-         Ningún script inline de esta página toca db / firebase / emailjs a
+         firebase y firebaseConfig) sigue corriendo después de ellos.
+         Ningún script inline de esta página toca db / firebase a
          nivel superior, sólo dentro de handlers o de DOMContentLoaded, que
          corre después de los defer. -->
-    <script src="config.js?v=20261218132631"></script>
+    <script src="config.js?v=20261218133902"></script>
     <!-- Arranque temprano de la lista de productos · el pedido a Google Sheets
-         sale acá, en paralelo con la descarga de Firebase, EmailJS y Font
+         sale acá, en paralelo con la descarga de Firebase y Font
          Awesome, en vez de esperar a que catalogo.js termine de bajar y correr.
          catalogo.js consume window.__productosPromise si existe y, si no, hace
          su propio fetch (así sigue funcionando aunque este bloque falte).
@@ -78,13 +75,13 @@
     </script>
     <!-- Panel Catálogos HomePoint (homepoint/panel-catalogos-homepoint): configuración remota de la interfaz.
          Va antes de catalogo.js; si falla, la página sigue igual. -->
-    <link rel="stylesheet" href="cms/catalogo-cms.css?v=20261218132631">
-    <script src="cms/catalogo-cms.js?v=20261218132631" defer></script>
-    <script src="catalogo.js?v=20261218132631" defer></script>
-    <link rel="stylesheet" href="ubicaciones-ar.css?v=20261218132631">
-    <link rel="stylesheet" href="envios-ar.css?v=20261218132631">
-    <script src="ubicaciones-ar.js?v=20261218132631" defer></script>
-    <script src="envios-ar.js?v=20261218132631" defer></script>
+    <link rel="stylesheet" href="cms/catalogo-cms.css?v=20261218133902">
+    <script src="cms/catalogo-cms.js?v=20261218133902" defer></script>
+    <script src="catalogo.js?v=20261218133902" defer></script>
+    <link rel="stylesheet" href="ubicaciones-ar.css?v=20261218133902">
+    <link rel="stylesheet" href="envios-ar.css?v=20261218133902">
+    <script src="ubicaciones-ar.js?v=20261218133902" defer></script>
+    <script src="envios-ar.js?v=20261218133902" defer></script>
     
     <style>
     /* ==========================================================================
